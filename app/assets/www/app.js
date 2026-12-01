@@ -1,3 +1,8 @@
+function verLabel(v){
+  if (!v) return "";
+  const s = String(v);
+  return /^[vV]/.test(s) ? s : "v" + s;
+}
 /* ================= ModRepo 1.6.0 ================= */
 "use strict";
 const A = window.Android || {};
@@ -32,6 +37,7 @@ const TOOLS = [
   { id:"lsp",    icon:"🧩", n:"刷入 LSPosed", d:"一键刷入，可选附带 Zygisk Next" },
   { id:"appcat", icon:"🎁", n:"应用收录",   d:"Shizuku / Termux / MT / Scene 等" },
   { id:"datamgr", icon:"🗂", n:"订阅与备份", d:"自定义订阅源 · 配置导出导入" },
+  { id:"databak", icon:"💾", n:"数据备份",   d:"应用数据打包 / 恢复 / 管理" },
 ];
 
 const SRC = {
@@ -114,6 +120,32 @@ function http(url){
     setTimeout(()=>{ if (pending.has(id)){ pending.delete(id); rej(new Error("超时")); } }, 30000);
   });
 }
+/* 仓库索引本地缓存：命中即渲染，后台静默刷新（stale-while-revalidate） */
+const CACHE_TTL = 6 * 3600 * 1000;
+function cacheGet(key){
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || !Array.isArray(o.data) || !o.data.length) return null;
+    return o;
+  } catch(e){ return null; }
+}
+function cacheSet(key, data, meta){
+  try {
+    const slim = data.slice(0, 3000).map(m=>({
+      name:m.name, desc:m.desc, ver:m.ver, src:m.src, kind:m.kind,
+      url:m.url, repo:m.repo, stars:m.stars, author:m.author, id:m.id
+    }));
+    localStorage.setItem(key, JSON.stringify({t:Date.now(), data:slim, meta:meta||{}}));
+  } catch(e){}
+}
+/* 失败重试一次的 http */
+async function httpRetry(url){
+  try { return await http(url); }
+  catch(e){ try { return await http(url); } catch(e2){ throw e2; } }
+}
+
 function httpPost(url, payload, ctype){
   return new Promise((res, rej)=>{
     const id = "p" + (++seq);
@@ -143,11 +175,24 @@ const unesc = s => String(s==null?"":s).replace(/&amp;/g,"&").replace(/&lt;/g,"<
 const set = (id,v)=>{ const el=document.getElementById(id); if (el) el.textContent = v||"—"; };
 
 /* ---------- 页面 & 返回 ---------- */
-function showPage(id, title, sub){
+function showPage(id, title, sub, keepScroll){
   document.querySelectorAll(".page").forEach(s=>s.classList.toggle("on", s.id === "p-" + id));
   document.getElementById("pg-title").textContent = title;
   document.getElementById("pg-sub").textContent = sub || "";
-  document.getElementById("scroll").scrollTop = 0;
+  const sc = document.getElementById("scroll");
+  if (!keepScroll){ sc.scrollTop = 0; return; }
+  // 回到上次的位置：列表可能异步重建，rAF 之后再用定时器兜一次
+  const cur = viewStack[viewStack.length - 1];
+  const target = (cur && cur.scroll) || 0;
+  requestAnimationFrame(()=>{ sc.scrollTop = target; });
+  setTimeout(()=>{ if (Math.abs(sc.scrollTop - target) > 4) sc.scrollTop = target; }, 90);
+}
+
+/* 记下当前视图的滚动位置，供返回时恢复 */
+function saveScroll(){
+  const sc = document.getElementById("scroll");
+  const cur = viewStack[viewStack.length - 1];
+  if (sc && cur) cur.scroll = sc.scrollTop;
 }
 function updateDepth(){
   const d = (state.sub ? 1 : 0) + (state.page !== "home" ? 1 : 0) + (state.sheetOpen ? 1 : 0);
@@ -161,10 +206,10 @@ function renderView(v){
     state.page = v.page; state.sub = null;
     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on", b.dataset.p===v.page));
     const t = TITLES[v.page] || TITLES.home;
-    showPage(v.page, t[0], t[1]);
+    showPage(v.page, t[0], t[1], !!v.scroll);   // 底栏页面返回时同样恢复位置
   } else {
     state.sub = v.id;
-    showPage(v.id, v.title, v.sub || "");
+    showPage(v.id, v.title, v.sub || "", !!v.scroll);
   }
   updateDepth();
 }
@@ -172,6 +217,7 @@ function renderView(v){
 function go(p){
   // 切底栏 = 重置栈
   closeSheet();
+  state.listStep = 120;
   viewStack = [{ kind:"main", page:p }];
   renderView(viewStack[viewStack.length - 1]);
   if (p === "mod") loadTab();
@@ -179,6 +225,8 @@ function go(p){
 }
 
 function openSub(id, title, sub){
+  saveScroll();
+  state.listStep = 120;
   viewStack.push({ kind:"sub", id, title, sub });
   renderView(viewStack[viewStack.length - 1]);
 }
@@ -186,6 +234,7 @@ function openSub(id, title, sub){
 function goBack(){
   if (state.sheetOpen){ closeSheet(); return; }
   if (viewStack.length > 1){
+    saveScroll();
     viewStack.pop();
     renderView(viewStack[viewStack.length - 1]);
     return;
@@ -202,19 +251,55 @@ document.getElementById("dl-pill").onclick = ()=>{
   renderDl();
 };
 
-/* ---------- 事件 ---------- */
-window.onNativeEvent = function(ev, data){
-  let d = {}; try { d = JSON.parse(data||"{}"); } catch(e){}
-  if (ev === "env") fillEnv(d);
-  else if (ev === "http") onHttp(d);
-  else if (ev === "dlp" || ev === "dl") onDl(d, ev);
-  else if (ev === "sys") onSys(d);
-  else if (ev === "installed") onInstalled(d);
-  else if (ev === "frozen") onFrozen(d);
-  else if (ev === "opdone") onOpDone(d);
-  else if (ev === "toast") toast(data);
-  else if (ev === "backup") doImportText(data);
+/* ---------- 事件（表驱动，契约见 native contract()） ---------- */
+const EVENTS = {
+  env:       d=>fillEnv(d),
+  http:      d=>onHttp(d),
+  dl:        d=>onDl(d, "dl"),
+  dlp:       d=>onDl(d, "dlp"),
+  sys:       d=>onSys(d),
+  installed: d=>onInstalled(d),
+  frozen:    d=>onFrozen(d),
+  opdone:    d=>onOpDone(d),
+  batchdone: d=>onBatchDone(d),
+  toast:     raw=>toast(String(raw)),
+  backup:    raw=>doImportText(raw)
 };
+
+/* onSys 里能识别的 id，与 Java 的 SYS_EVENT_IDS 对齐 */
+const SYS_IDS = new Set([
+  "detail","apps","battery","parts","modules","slot","fontest",
+  "lspbundle","spoofprops"
+]);
+/* 已下线功能遗留的推送 id：onSys 里遇到直接忽略，不再算契约缺口 */
+const LEGACY_SYS = new Set([
+  "cpu","thermal","usage","chargestate","chargenodes","chargeprobe",
+  "guardstatus","tunestatus"
+]);
+
+window.onNativeEvent = function(ev, data){
+  let d = {}; try { d = JSON.parse(data || "{}"); } catch(e){}
+  const h = EVENTS[ev];
+  if (!h){ console.warn("EVENT-UNHANDLED " + ev); return; }
+  try { h(ev === "toast" || ev === "backup" ? data : d); }
+  catch(e){ console.warn("EVENT-ERR " + ev + " " + (e && e.message)); }
+};
+
+/* 启动自检：拿原生契约表与前端处理表做差集，漏接立刻可见 */
+function contractCheck(){
+  try {
+    if (!A.contract) return;
+    const c = JSON.parse(A.contract());
+    const sysMiss = (c.sys || []).filter(id => !SYS_IDS.has(id));
+    const chMiss = (c.channels || []).filter(id => !(id in EVENTS));
+    const sysExtra = [...SYS_IDS].filter(id => !(c.sys || []).includes(id));
+    if (sysMiss.length || chMiss.length || sysExtra.length)
+      console.warn("CONTRACT-MISS sys=" + sysMiss.join(",") +
+                   " chan=" + chMiss.join(",") + " extra=" + sysExtra.join(","));
+    else
+      console.log("CONTRACT-OK " + (c.sys||[]).length + " sys / " + (c.channels||[]).length + " chan");
+  } catch(e){}
+}
 
 /* ---------- 环境 ---------- */
 function fillEnv(e){
@@ -242,14 +327,52 @@ function fillEnv(e){
   set("e-mgr", mgrs.length ? mgrs.map(m=>m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("e-mgrver", mgrs.length ? (mgrs[0].ver||"—") : "—");
   set("e-selinux", e.selinux);
+  // 厂商 / ROM：优先用后端识别结果，回退到 Build.DISPLAY
+  const romTxt = (e.romName && e.romName.trim()) ? e.romName.trim() : (e.rom || "—");
+  set("e-rom", romTxt + (e.vendorLabel ? " · " + e.vendorLabel : ""));
   document.getElementById("env-chips").innerHTML =
     [["Android",e.android],["SDK",e.sdk],["架构",e.abi]].filter(x=>x[1])
       .map(([k,v])=>`<span class="c">${esc(k)} <b>${esc(v)}</b></span>`).join("");
+  renderHealth();
   set("d-model", [e.brand,e.model].filter(Boolean).join(" "));
   set("d-android", "Android " + (e.android||"—"));
   set("d-kernel", e.kernel); set("d-abi", e.abi); set("d-ram", e.ram);
   set("d-screen", e.screen); set("d-cpu", e.cpu); set("d-rom", e.rom);
 }
+
+/* 首页能力体检：把「现在能做什么」直接摆出来 */
+function renderHealth(){
+  const box = document.getElementById("health-chips");
+  if (!box) return;
+  let root = {}, rom = {};
+  try { root = JSON.parse(A.rootInfo ? A.rootInfo() : "{}"); } catch(e){}
+  try { rom = JSON.parse(A.romInfo ? A.romInfo() : "{}"); } catch(e){}
+
+  const chip = (name, val, ok) =>
+    `<span class="c">${esc(name)} <b style="${ok === false ? "color:#d9534f" : ""}">${esc(val)}</b></span>`;
+
+  // 优先看厂商策略：HyperOS / ColorOS / OriginOS / MagicOS 一律走 SELinux 窗口
+  const winVendors = ["xiaomi","oppo","vivo","honor"];
+  let freezeTxt;
+  if (rom.pmBlocked) freezeTxt = "SELinux 窗口";
+  else if (winVendors.includes(rom.vendor)) freezeTxt = "SELinux 窗口";
+  else if (rom.vendor) freezeTxt = "pm 直连";
+  else freezeTxt = "未知";
+  const parts = [];
+  parts.push(chip("Root", root.root ? (root.name || "已授权") : "未授权", !!root.root));
+  parts.push(chip("模块安装", root.canInstall ? "可用" : "不可用", !!root.canInstall));
+  parts.push(chip("模块开关", root.canToggle ? "可用" : "不可用", !!root.canToggle));
+  parts.push(chip("冻结", freezeTxt, true));
+  parts.push(chip("分区", rom.blockBy ? "可读" : "未知", !!rom.blockBy));
+  box.innerHTML = parts.join("");
+}
+
+document.getElementById("btn-recheck").onclick = ()=>{
+  if (!A.rootReset){ toast("当前版本不支持"); return; }
+  toast("正在重新检测…");
+  A.rootReset();
+  setTimeout(()=>{ if (A.env) A.env(); }, 1500);
+};
 
 /* ---------- 设备详情 ---------- */
 document.getElementById("dev-more").onclick = ()=>{
@@ -264,6 +387,22 @@ document.querySelectorAll(".mcounts .mcount").forEach(card=>card.onclick = ()=>{
   renderModsList();
   if (A.modules) A.modules();
 });
+(function(){
+  const box = document.getElementById("seg-batch");
+  if (!box) return;
+  box.querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>{
+      const wantOn = b.dataset.v === "on";
+      const list = (state.modsAll || []).filter(m=>m.kind !== "xposed");
+      const need = list.filter(m=>!!m.enabled !== wantOn);
+      if (!need.length){ toast("所有模块已是目标状态"); return; }
+      if (!confirm((wantOn ? "启用 " : "停用 ") + need.length + " 个模块？")) return;
+      if (A.batchModules) A.batchModules(need.map(m=>m.id).join(","), wantOn);
+      else toast("当前版本不支持批量操作");
+    };
+  });
+})();
+
 document.querySelectorAll("#seg-mods .chip").forEach(b=>b.onclick = ()=>{
   document.querySelectorAll("#seg-mods .chip").forEach(x=>x.classList.remove("on"));
   b.classList.add("on");
@@ -272,13 +411,18 @@ document.querySelectorAll("#seg-mods .chip").forEach(b=>b.onclick = ()=>{
 });
 
 function onSys(d){
+  if (!d || !d.id) return;
+  if (LEGACY_SYS.has(d.id)) return;      // 已下线功能的推送，安静跳过
   if (A.log) A.log("SYS " + d.id + " n=" + (Array.isArray(d.data) ? d.data.length : Object.keys(d.data||{}).length));
   if (d.id === "detail") renderDetail(d.data || {});
   else if (d.id === "apps"){
     state.appsAll = d.data || [];
     renderApps();
     if (state.sub === "appbackup") renderAbList();
+    if (state.sub === "databak") renderDbList();
   }
+  else if (d.id === "lspbundle") renderLspBundle(d);   // 内置 LSPosed 解包完成 → 弹版本与 Zygisk Next 选项
+  else if (d.id === "spoofprops") renderSpoof(d);      // 机型伪装：当前属性 / 是否已伪装
   else if (d.id === "battery") renderBattery(d.data || {});
   else if (d.id === "parts") renderParts(d.data || []);
   else if (d.id === "modules"){
@@ -360,8 +504,29 @@ function openTool(id){
   if (id === "appcat"){ openSub("appcat","应用收录","常用玩机应用"); renderAppCat(); return; }
   if (id === "dl"){ openSub("dl","下载中心","进度 · 历史 · 安装"); renderDl(); return; }
   if (id === "datamgr"){ openSub("datamgr","订阅与备份","订阅源与配置"); renderSubs(); return; }
+  if (id === "databak"){ openDataBackup(); return; }
 }
 
+/* 长列表分批：首屏只渲染 120 行，避免一次性插 400+ 卡片造成卡顿 */
+state.listStep = 120;
+function pageSlice(list){
+  const step = state.listStep || 120;
+  return list.length > step ? list.slice(0, step) : list;
+}
+function moreBtn(total, shown, retry){
+  if (total <= shown) return "";
+  return `<button class="btn wide" id="list-more" style="margin:10px 0 0">加载更多（${shown}/${total}）</button>`;
+}
+document.addEventListener("click", e=>{
+  if (e.target && e.target.id === "list-more"){
+    state.listStep = (state.listStep || 120) + 120;
+    const cur = state.sub;
+    if (cur === "databak") renderDbList();
+    else if (cur === "apps") renderApps();
+    else if (cur === "appbackup") renderAbList();
+    else if (state.page === "mod") filterMods();
+  }
+});
 /* ---------- 管理器 ---------- */
 function renderManagers(){
   const box = document.getElementById("mgr-list");
@@ -426,28 +591,134 @@ function renderApps(){
   });
   document.getElementById("app-cnt").textContent = list.length + " 个应用";
   if (!list.length){ box.innerHTML = '<div class="glass card"><div class="empty">没有匹配的应用</div></div>'; return; }
-  box.innerHTML = list.map(a=>`
-    <div class="glass mgr">
+  const shown = pageSlice(list);
+  box.innerHTML = shown.map(a=>`
+    <div class="glass mgr${state.selApps.has(a.pkg)?" sel":""}" data-row="${esc(a.pkg)}">
       <div class="mm">
         <div class="mn">${esc(a.label)} ${a.sys?'<span class="badge-src">系统</span>':""} ${a.frozen?'<span class="tag warn">已冻结</span>':""}</div>
-        <div class="mr">${esc(a.pkg)}${a.ver?" · v"+esc(a.ver):""}</div>
+        <div class="mr">${esc(a.pkg)}${a.ver?" · "+verLabel(a.ver):""}</div>
       </div>
-      <button class="btn sm ${a.frozen?"":"ghost"}" data-pkg="${esc(a.pkg)}" data-dis="${a.frozen?0:1}">
-        ${a.frozen?"启用":"冻结"}</button>
-    </div>`).join("");
+      <div style="display:flex;gap:6px;flex:none">
+        <button class="btn sm ghost" data-data="${esc(a.pkg)}">数据</button>
+        <button class="btn sm ${a.frozen?"":"ghost"}" data-pkg="${esc(a.pkg)}" data-dis="${a.frozen?0:1}">
+          ${a.frozen?"启用":"冻结"}</button>
+      </div>
+    </div>`).join("") + moreBtn(list.length, shown.length);
   box.querySelectorAll("button[data-pkg]").forEach(b=>b.onclick = ()=>{
     const pkg = b.dataset.pkg, dis = b.dataset.dis === "1";
     b.disabled = true; b.textContent = "…";
     A.freezePkg(pkg, dis);
   });
+  box.querySelectorAll("button[data-data]").forEach(b=>b.onclick = ()=>{
+    const pkg = b.dataset.data;
+    showSheet("应用数据备份", `将备份 ${pkg} 的数据目录\n（shared_prefs / databases / files，跳过 cache）`,
+      [{ label:"开始备份", pri:true, fn:()=>{ closeSheet(); toast("正在备份…"); A.appDataBackup(pkg); } },
+       { label:"从备份恢复", fn:()=>{ closeSheet(); openDataRestore(pkg); } },
+       { label:"取消", fn:closeSheet }]);
+  });
+
+  // 长按进多选：一次 SELinux 窗口批量处理
+  box.querySelectorAll("[data-row]").forEach(el=>{
+    let timer = null;
+    const start = ()=>{ timer = setTimeout(()=>{ toggleSelApp(el); }, 460); };
+    const stop  = ()=>{ if (timer){ clearTimeout(timer); timer = null; } };
+    el.addEventListener("touchstart", start, { passive:true });
+    el.addEventListener("touchend", stop);
+    el.addEventListener("touchmove", stop);
+    el.addEventListener("contextmenu", e=>{ e.preventDefault(); toggleSelApp(el); });
+  });
+  renderSelBar();
 }
-document.getElementById("q-app").oninput = renderApps;
+
+/* 应用多选状态 */
+state.selApps = new Set();
+function toggleSelApp(el){
+  const pkg = el.dataset.row;
+  if (state.selApps.has(pkg)) state.selApps.delete(pkg); else state.selApps.add(pkg);
+  el.classList.toggle("sel", state.selApps.has(pkg));
+  renderSelBar();
+}
+function renderSelBar(){
+  let bar = document.getElementById("app-selbar");
+  const n = state.selApps.size;
+  if (!n){ if (bar) bar.remove(); return; }
+  if (!bar){
+    bar = document.createElement("div");
+    bar.id = "app-selbar";
+    bar.style.cssText = "position:fixed;left:14px;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));"
+      + "display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:16px;z-index:30;"
+      + "background:rgba(20,32,44,.92);backdrop-filter:blur(14px);color:#eaf2ff;font-size:13px";
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = `<b style="flex:1">已选 ${n} 个</b>`
+    + `<button class="btn sm" id="sel-freeze">冻结</button>`
+    + `<button class="btn sm ghost" id="sel-enable">启用</button>`
+    + `<button class="btn sm ghost" id="sel-clear">取消</button>`;
+  bar.querySelector("#sel-freeze").onclick = ()=> batchFreeze(true);
+  bar.querySelector("#sel-enable").onclick = ()=> batchFreeze(false);
+  bar.querySelector("#sel-clear").onclick = ()=>{ state.selApps.clear(); renderApps(); };
+}
+function batchFreeze(disable){
+  const pkgs = [...state.selApps];
+  if (!pkgs.length) return;
+  showSheet(disable ? "批量冻结" : "批量启用",
+    `将处理 ${pkgs.length} 个应用。\n本 ROM 若拦截 pm，会用一次 SELinux 窗口完成全部操作。`,
+    [{ label: disable ? "确认冻结" : "确认启用", pri:true, fn:()=>{
+        closeSheet();
+        state.selApps.clear();
+        if (A.freezeMany) A.freezeMany(pkgs.join(","), disable);
+        else toast("当前版本不支持批量");
+      }},
+     { label:"取消", fn:closeSheet }]);
+}
+document.getElementById("q-app").oninput = debounce(renderApps);
 document.querySelectorAll("#seg-app .chip").forEach(b=>b.onclick = ()=>{
   document.querySelectorAll("#seg-app .chip").forEach(x=>x.classList.remove("on"));
   b.classList.add("on"); renderApps();
 });
+/* ---------- 统一错误码 → 人话 ---------- */
+const ERR_TEXT = {
+  OK: "",
+  NO_ROOT:      "需要 Root 授权，请到管理器里允许",
+  NO_PERM:      "权限不足，可能被 SELinux 拦住",
+  ROM_BLOCKED:  "当前 ROM 拦截了该操作",
+  NOT_FOUND:    "目标不存在",
+  TIMEOUT:      "操作超时，可以重试",
+  UNSUPPORTED:  "当前环境不支持该操作",
+  INVALID:      "参数不合法"
+};
+function errText(d){
+  if (!d) return "操作失败";
+  if (d.ok) return d.msg || "完成";
+  const base = ERR_TEXT[d.code] || "操作失败";
+  return d.msg ? (base + " · " + d.msg) : base;
+}
+
+/* 从已有备份里挑一个恢复到指定包 */
+function openDataRestore(pkg){
+  let list = [];
+  try { list = JSON.parse(A.appDataList ? A.appDataList() : "[]"); } catch(e){}
+  const mine = list.filter(x => String(x.name || "").startsWith(pkg + "-"));
+  if (!mine.length){ toast("该应用还没有数据备份"); return; }
+  showSheet("选择备份", mine.slice(0, 8).map(x => `${x.name}\n${x.size || ""}`).join("\n\n"),
+    mine.slice(0, 4).map(x => ({ label: x.name.replace(pkg + "-", "").replace(".tar.gz", ""),
+        fn: ()=>{ closeSheet();
+          showSheet("确认恢复", `将覆盖 ${pkg} 当前数据，恢复前会自动另存一份。`,
+            [{ label:"确认恢复", pri:true, fn:()=>{ closeSheet(); toast("正在恢复…"); A.appDataRestore(pkg, x.path); }},
+             { label:"取消", fn:closeSheet }]); } }))
+    .concat([{ label:"取消", fn:closeSheet }]));
+}
+
 function onFrozen(d){
-  toast((d.disable ? "已冻结：" : "已启用：") + d.pkg + (d.ok ? "" : "（失败）"));
+  if (d && d.batch){
+    showSheet(d.ok ? "批量完成" : "批量结束",
+      String(d.msg || "").slice(0, 900),
+      [{ label:"好", pri:true, fn:closeSheet }]);
+  } else if (d.ok) {
+    toast((d.disable ? "已冻结：" : "已启用：") + d.pkg);
+  } else {
+    showSheet("操作失败", errText(d), [{ label:"好", pri:true, fn:closeSheet }]);
+  }
   if (A.apps) A.apps();
 }
 
@@ -461,6 +732,11 @@ function onOpDone(d){
     showSheet(d.ok ? "刷入完成" : "刷入失败",
       `分区：${d.path}\n\n${String(d.msg||"").slice(0,900)}`,
       [{ label:"好", pri:true, fn:closeSheet }]);
+  } else if (d.kind === "databackup" || d.kind === "datarestore"){
+    if (state.sub === "databak") setTimeout(renderDbList, 500);
+    showSheet(d.ok ? (d.kind === "databackup" ? "数据备份完成" : "数据恢复完成") : "操作失败",
+      d.ok ? errText(d) : errText(d),
+      [{ label:"好", pri:true, fn:closeSheet }]);
   } else if (d.kind === "toggle"){
     toast((d.enabled ? "已启用：" : "已禁用：") + d.id + (d.ok ? "" : "（失败）"));
     if (A.modules) A.modules();
@@ -468,7 +744,6 @@ function onOpDone(d){
   } else if (d.kind === "spoof"){
     showSheet(d.ok ? "完成" : "失败", String(d.msg||""), [{ label:"好", pri:true, fn:closeSheet }]);
     if (A.spoofProps) A.spoofProps();
-  if (A.guardStatus) A.guardStatus();
   } else if (d.kind === "daemon" || d.kind === "boot"){
     toast(String(d.msg || ""));
     if (A.tuneStatus) A.tuneStatus();
@@ -516,7 +791,7 @@ function renderAbList(){
         <div class="use-b">
           <div class="use-top"><span>${esc(a.label)}</span>
             <span class="tag" style="${on?"color:var(--acc1)":""}">${on?"已选":"选择"}</span></div>
-          <div class="use-sub"><span>${esc(a.pkg)}${a.sys?" · 系统":""}</span><span>${a.ver?"v"+esc(a.ver):""}</span></div>
+          <div class="use-sub"><span>${esc(a.pkg)}${a.sys?" · 系统":""}</span><span>${a.ver?verLabel(a.ver):""}</span></div>
         </div>
       </div>`;
     }).join("");
@@ -538,7 +813,7 @@ function updateAbSel(){
   const btn = document.getElementById("ab-export");
   if (btn) btn.textContent = "导出所选安装包" + (n ? `（${n}）` : "");
 }
-document.getElementById("q-ab").oninput = renderAbList;
+document.getElementById("q-ab").oninput = debounce(renderAbList);
 document.getElementById("ab-all").onclick = ()=>{
   const q = (document.getElementById("q-ab").value||"").toLowerCase();
   const filt = (document.querySelector("#seg-ab .chip.on")||{}).dataset?.v || "all";
@@ -577,7 +852,9 @@ function renderBattery(b){
     "循环次数": b.cycles, "满电容量": b.chargeFull, "当前容量": b.chargeNow,
     "设计容量": b.design, "电池技术": b.tech,
   };
-  document.getElementById("batt-body").innerHTML =
+  const battBox = document.getElementById("batt-body");
+  if (!battBox) return;                       // 电池页已移除，事件到达时安静跳过
+  battBox.innerHTML =
     `<div class="glass card">${kvRows(rows)}</div>`;
 }
 
@@ -829,6 +1106,11 @@ function b64utf8(b64){
   try { return new TextDecoder("utf-8").decode(bytes); } catch(e){ return decodeURIComponent(escape(bin)); }
 }
 async function ghFile(repo, path){
+  // raw 直连没有速率限制，先走它；失败再回退 API（API 未认证只有 60 次/小时）
+  try {
+    const raw = await http("https://raw.githubusercontent.com/" + repo + "/main/" + path);
+    if (raw && raw.length > 20) return raw;
+  } catch(e){}
   const j = JSON.parse(await http("https://api.github.com/repos/" + repo + "/contents/" + path + "?ref=main"));
   if (!j || !j.content) throw new Error((j && j.message) || "读取失败");
   return b64utf8(j.content);
@@ -855,6 +1137,10 @@ function localHit(name){
 }
 
 /* ---------- 模块数据 ---------- */
+/* 模块名清理：部分仓库把哈希或 slug 拼在名字前面 */
+function cleanModName(n){
+  return String(n || "").replace(/^[0-9a-f]{10,24}\s*[·•:|-]\s*/i, "").trim();
+}
 function parseKsu(html){
   const out = [], chunks = html.split('data-stars="');
   for (let i=1;i<chunks.length;i++){
@@ -865,7 +1151,9 @@ function parseKsu(html){
     const mDesc = c.match(/line-clamp-3 text-muted">([^<]*)</);
     const mVer  = c.match(/label-success"[^>]*>([^<]+)</);
     const mIcon = c.match(/<img src="([^"]+)"/);
-    out.push({ name:unesc(mName[1]), desc:unesc(mDesc?mDesc[1]:""), ver:unesc(mVer?mVer[1]:""),
+    // KSU 官网部分模块名前面带着 16 位十六进制 ID，去掉它
+    const cleanName = unesc(mName[1]).replace(/^[0-9a-f]{12,20}\s*[·:|-]\s*/i, "").trim();
+    out.push({ name: cleanName || unesc(mName[1]), desc:unesc(mDesc?mDesc[1]:""), ver:unesc(mVer?mVer[1]:""),
       stars:parseInt(c)||0, src:SRC.ksu.n, kind:"ksu",
       icon: mIcon ? (mIcon[1].startsWith("http") ? mIcon[1] : "https://modules.kernelsu.org" + mIcon[1]) : "",
       url:"https://modules.kernelsu.org/en/modules/" + mSlug[1] + "/" });
@@ -914,18 +1202,39 @@ function parseOrg(body){
 
 async function loadModTab(force){
   if (state.mod.length && !force){ renderMods(); return; }
-  document.getElementById("mod-list").innerHTML = '<div class="glass mod"><div class="b"><div class="ds">读取模块索引…</div></div></div>';
+  const cache = cacheGet("cache_mod_v4");
+  if (cache && !state.mod.length){
+    state.mod = cache.data;
+    renderMods();                                   // 先用缓存出画面，不等网络
+    if (!force && Date.now() - cache.t < CACHE_TTL) return;
+  }
+  if (!state.mod.length)
+    document.getElementById("mod-list").innerHTML = skeleton(5);
   const [a,b,c] = await Promise.all([
-    http(SRC.ksu.url).then(parseKsu).catch(()=>[]),
+    httpRetry(SRC.ksu.url).then(parseKsu).catch(()=>[]),
     ghFile(SRC.ksunext.repo, SRC.ksunext.path).then(parseModulesJson).catch(()=>[]),
     ghFile(SRC.alt.repo, SRC.alt.path).then(parseAlt).catch(()=>[]),
   ]);
-  state.mod = [].concat(a,b,c);
+  const merged = [].concat(a,b,c);
+  if (merged.length){ state.mod = merged; cacheSet("cache_mod_v4", merged); }
   renderMods();
 }
 async function loadLspTab(force, more){
   if (!more && state.lsp.length && !force){ renderMods(); return; }
-  if (!more) document.getElementById("mod-list").innerHTML = '<div class="glass mod"><div class="b"><div class="ds">读取 LSPosed 索引…</div></div></div>';
+  if (!more){
+    const cache = cacheGet("cache_lsp_v4");
+    if (cache && !state.lsp.length){
+      state.lsp = cache.data;
+      const mt = cache.meta || {};
+      state.lspTotal = mt.total || 0;
+      state.lspPageCount = mt.pages || 0;
+      state.lspPage = mt.page || 0;
+      renderMods();
+      if (!force && Date.now() - cache.t < CACHE_TTL) return;
+    }
+    if (!state.lsp.length)
+      document.getElementById("mod-list").innerHTML = skeleton(6);
+  }
   const batch = more ? 10 : 5;
   const from = state.lspPage + 1;
   const tasks = [];
@@ -946,8 +1255,25 @@ async function loadLspTab(force, more){
       state.lsp = state.lsp.concat(r.list);
     }
   }
+  if (state.lsp.length) cacheSet("cache_lsp_v4", state.lsp,
+      { total: state.lspTotal, pages: state.lspPageCount, page: state.lspPage });
   renderMods();
 }
+/* 滚动到底自动加载下一页（仅 LSPosed 分页源）
+   注意：真正滚动的是 #scroll 容器，#mod-list 本身不滚 */
+(function(){
+  const scroller = document.getElementById("scroll");
+  if (!scroller) return;
+  scroller.addEventListener("scroll", ()=>{
+    if (state.tab !== "lsp" || state.lspLoading) return;
+    if (state.lspPageCount && state.lspPage >= state.lspPageCount) return;
+    const nearBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 320;
+    if (!nearBottom) return;
+    state.lspLoading = true;
+    loadLspTab(false, true).catch(()=>{}).then(()=>{ state.lspLoading = false; });
+  }, { passive: true });
+})();
+
 function loadTab(force){
   if (state.tab === "mod") loadModTab(force); else loadLspTab(force,false);
 }
@@ -960,23 +1286,24 @@ function renderMods(){
     : "来源：LSPosed 官方 · Xposed 模块组织";
   document.getElementById("src-total").textContent = state.tab === "mod"
     ? list.length + " 个模块"
-    : (state.lspTotal ? list.length + " / " + state.lspTotal : list.length + " 个模块");
+    : (state.lspTotal ? "已加载 " + list.length + " / 共 " + state.lspTotal : list.length + " 个模块");
   const box = document.getElementById("mod-list");
   if (!list.length){ box.innerHTML = '<div class="glass mod"><div class="b"><div class="ds">暂无数据</div></div></div>'; return; }
-  box.innerHTML = list.map((m,i)=>{
+  const shown = pageSlice(list);
+  box.innerHTML = shown.map((m,i)=>{
     const ico = m.icon
       ? `<div class="mi"><img src="${esc(m.icon)}" loading="lazy" onerror="this.parentElement.style.display='none'"></div>`
       : "";
     return `<div class="glass mod ${m.icon?"":"noicon"}" data-i="${i}">
       ${ico}
       <div class="b">
-        <div class="nm">${esc(m.name)} ${m.ver?`<span class="ver">${esc(m.ver)}</span>`:""}</div>
+        <div class="nm">${esc(cleanModName(m.name))} ${m.ver?`<span class="ver">${esc(m.ver)}</span>`:""}</div>
         <div class="ds">${esc(m.desc || m.pkg || (m.author?"作者 "+m.author:"") || "")}</div>
         <div class="mt"><span class="badge-src">${esc(m.src)}</span>${m.stars?`<span>★ ${m.stars}</span>`:""}${m.pkg?`<span>${esc(m.pkg)}</span>`:""}</div>
       </div>
       <button class="dl"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
     </div>`;
-  }).join("");
+  }).join("") + moreBtn(list.length, shown.length);
   box.querySelectorAll(".mod").forEach(el=>{
     const m = list[+el.dataset.i];
     el.querySelector(".dl").onclick = ev=>{ ev.stopPropagation(); downloadModule(m, ev.currentTarget); };
@@ -989,17 +1316,263 @@ function renderMods(){
   filterMods();
 }
 
-/* ---------- 翻译：国内 / 国外 ---------- */
-async function trTencent(text){
-  const payload = JSON.stringify({
-    header:{ fn:"auto_translation", client_key:"browser-chrome" },
-    type:"plain", model_category:"normal",
-    source:{ lang:"auto", text_list:[text] }, target:{ lang:"zh" }
+/* ---------- 数据备份 ---------- */
+state.dbTab = "apps";
+function openDataBackup(){
+  openSub("databak","数据备份","应用数据打包 · 恢复 · 管理");
+  renderDbList();
+  fillRemote();
+  fillSched();
+  if (A.apps && !state.appsAll.length) A.apps();
+}
+function dbPacks(){
+  try { return JSON.parse(A.appDataList ? A.appDataList() : "[]"); } catch(e){ return []; }
+}
+function renderDbList(){
+  const box = document.getElementById("db-list");
+  if (!box) return;
+  const q = (document.getElementById("q-db").value || "").toLowerCase();
+  if (state.dbTab === "packs"){
+    const packs = dbPacks().filter(x => !q || (x.name + x.pkg).toLowerCase().includes(q));
+    document.getElementById("db-cnt").textContent = packs.length + " 个备份包";
+    if (!packs.length){
+      box.innerHTML = '<div class="glass card"><div class="empty">还没有数据备份</div></div>';
+      return;
+    }
+    box.innerHTML = packs.map((x,i)=>`
+      <div class="glass mgr">
+        <div class="mm">
+          <div class="mn">${esc(x.pkg)} ${x.ver?'<span class="tag">v'+esc(x.ver)+'</span>':""}</div>
+          <div class="mr">${esc(x.name)} · ${esc(x.size||"")}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end">
+          <button class="btn sm" data-rest="${i}">恢复</button>
+          <button class="btn sm ghost" data-ren="${i}">改名</button>
+          <button class="btn sm ghost" data-exp="${i}">导出</button>
+          <button class="btn sm ghost" data-del="${i}">删除</button>
+        </div>
+      </div>`).join("");
+    box.querySelectorAll("[data-rest]").forEach(b=>b.onclick = ()=>{
+      const x = packs[+b.dataset.rest];
+      showSheet("恢复数据", `将用备份覆盖 ${x.pkg} 当前数据。\n恢复前会自动把现状另存一份。`,
+        [{ label:"确认恢复", pri:true, fn:()=>{ closeSheet(); toast("正在恢复…"); A.appDataRestore(x.pkg, x.path); } },
+         { label:"取消", fn:closeSheet }]);
+    });
+    box.querySelectorAll("[data-ren]").forEach(b=>b.onclick = ()=>{
+      const x = packs[+b.dataset.ren];
+      const nn = prompt("新的文件名（可省扩展名）", x.name);
+      if (!nn || nn === x.name) return;
+      const r = A.appDataRename ? A.appDataRename(x.name, nn) : "";
+      toast(String(r).indexOf("ok") === 0 ? "已改名" : "改名失败");
+      setTimeout(renderDbList, 400);
+    });
+    box.querySelectorAll("[data-exp]").forEach(b=>b.onclick = ()=>{
+      const x = packs[+b.dataset.exp];
+      showSheet("导出备份包", `把 ${x.name} 复制到 Download 目录。`,
+        [{ label:"导出", pri:true, fn:()=>{
+            closeSheet();
+            const r = A.appDataExport ? A.appDataExport(x.name, "/storage/emulated/0/Download") : "";
+            showSheet("导出结果", String(r).replace(/^ok\u0001?/, ""), [{ label:"好", pri:true, fn:closeSheet }]);
+          }},
+         { label:"取消", fn:closeSheet }]);
+    });
+    box.querySelectorAll("[data-del]").forEach(b=>b.onclick = ()=>{
+      const x = packs[+b.dataset.del];
+      showSheet("删除备份", `删除 ${x.name}？不可恢复。`,
+        [{ label:"确认删除", pri:true, fn:()=>{
+            closeSheet();
+            const r = A.appDataDelete ? A.appDataDelete(x.name) : "";
+            toast(String(r || "").indexOf("ok") === 0 ? "已删除" : "删除失败");
+            setTimeout(renderDbList, 400);
+          }},
+         { label:"取消", fn:closeSheet }]);
+    });
+    return;
+  }
+
+  const list = (state.appsAll || []).filter(a => !q || (a.label + a.pkg).toLowerCase().includes(q));
+  document.getElementById("db-cnt").textContent = list.length + " 个应用";
+  if (!list.length){
+    box.innerHTML = '<div class="glass card"><div class="empty">' + (state.appsAll.length ? "没有匹配的应用" : "读取应用列表…") + "</div></div>";
+    return;
+  }
+  if (!state.dbSel) state.dbSel = new Set();
+  const shown = pageSlice(list);
+  box.innerHTML = shown.map((a,i)=>`
+    <div class="glass mgr${state.dbSel.has(a.pkg)?" sel":""}" data-drow="${i}">
+      <div class="mm">
+        <div class="mn">${esc(a.label)} ${a.sys?'<span class="badge-src">系统</span>':""}</div>
+        <div class="mr">${esc(a.pkg)}${a.ver?" · "+verLabel(a.ver):""}</div>
+      </div>
+      <button class="btn sm" data-bak="${i}">备份</button>
+    </div>`).join("") + moreBtn(list.length, shown.length);
+  box.querySelectorAll("[data-bak]").forEach(b=>b.onclick = ev=>{
+    ev.stopPropagation();
+    const a = list[+b.dataset.bak];
+    showSheet("备份应用数据", `备份 ${a.label} 的数据目录\n（shared_prefs / databases / files，跳过 cache）`,
+      [{ label:"开始备份", pri:true, fn:()=>{ closeSheet(); toast("正在备份…"); A.appDataBackup(a.pkg); } },
+       { label:"取消", fn:closeSheet }]);
   });
-  const r = await httpPost("https://transmart.qq.com/api/imt", payload, "application/json");
+  // 点行 = 勾选，用于批量备份
+  box.querySelectorAll("[data-drow]").forEach(el=>el.onclick = ()=>{
+    const a = list[+el.dataset.drow];
+    if (state.dbSel.has(a.pkg)) state.dbSel.delete(a.pkg); else state.dbSel.add(a.pkg);
+    el.classList.toggle("sel", state.dbSel.has(a.pkg));
+    renderDbSelBar(list);
+  });
+  renderDbSelBar(list);
+}
+
+function renderDbSelBar(list){
+  let bar = document.getElementById("db-selbar");
+  const n = state.dbSel ? state.dbSel.size : 0;
+  if (!n){ if (bar) bar.remove(); return; }
+  if (!bar){
+    bar = document.createElement("div");
+    bar.id = "db-selbar";
+    bar.style.cssText = "position:fixed;left:14px;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));"
+      + "display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:16px;z-index:30;"
+      + "background:rgba(20,32,44,.92);backdrop-filter:blur(14px);color:#eaf2ff;font-size:13px";
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = `<b style="flex:1">已选 ${n} 个</b>`
+    + `<button class="btn sm" id="db-sel-go">批量备份</button>`
+    + `<button class="btn sm ghost" id="db-sel-all">全选</button>`
+    + `<button class="btn sm ghost" id="db-sel-ex">排除</button>`
+    + `<button class="btn sm ghost" id="db-sel-none">取消</button>`;
+  bar.querySelector("#db-sel-go").onclick = ()=>{
+    const pkgs = [...state.dbSel];
+    showSheet("批量备份", `将备份 ${pkgs.length} 个应用的数据，跳过缓存目录。\n数量多时耗时较长。`,
+      [{ label:"开始", pri:true, fn:()=>{ closeSheet(); toast("正在批量备份…"); A.dbBackupMany(pkgs.join(","), false); } },
+       { label:"取消", fn:closeSheet }]);
+  };
+  bar.querySelector("#db-sel-all").onclick = ()=>{
+    (list || state.appsAll || []).forEach(a=>state.dbSel.add(a.pkg));
+    renderDbList();
+  };
+  bar.querySelector("#db-sel-ex").onclick = ()=>{
+    const pkgs = [...state.dbSel];
+    showSheet("排除模式", `选中的 ${pkgs.length} 个应用将被跳过，其余应用全部备份（最多 60 个）。`,
+      [{ label:"开始", pri:true, fn:()=>{ closeSheet(); toast("正在批量备份…"); A.dbBackupMany(pkgs.join(","), true); } },
+       { label:"取消", fn:closeSheet }]);
+  };
+  bar.querySelector("#db-sel-none").onclick = ()=>{
+    state.dbSel.clear(); renderDbList();
+  };
+}
+document.addEventListener("click", e=>{
+  const chip = e.target.closest && e.target.closest("#seg-db .chip");
+  if (!chip) return;
+  document.querySelectorAll("#seg-db .chip").forEach(x=>x.classList.remove("on"));
+  chip.classList.add("on");
+  state.dbTab = chip.dataset.v === "packs" ? "packs" : "apps";
+  renderDbList();
+});
+document.getElementById("q-db").oninput = debounce(renderDbList);
+
+/* WebDAV 远程备份 */
+function fillRemote(){
+  let c = {};
+  try { c = JSON.parse(A.remoteConf ? A.remoteConf() : "{}"); } catch(e){}
+  const setv = (id, v)=>{ const el = document.getElementById(id); if (el && v != null) el.value = v; };
+  setv("db-remote-url", c.url || "");
+  setv("db-remote-user", c.user || "");
+  setv("db-remote-dir", c.dir || "omnix");
+  const pe = document.getElementById("db-remote-pass");
+  if (pe && c.hasPass) pe.placeholder = "已保存（留空则不改）";
+}
+document.getElementById("db-remote-save").onclick = ()=>{
+  const u = (document.getElementById("db-remote-url").value || "").trim();
+  const usr = (document.getElementById("db-remote-user").value || "").trim();
+  const pw = (document.getElementById("db-remote-pass").value || "").trim();
+  const dir = (document.getElementById("db-remote-dir").value || "omnix").trim();
+  if (!u){ toast("先填 WebDAV 地址"); return; }
+  A.remoteSave(u, usr, pw, dir);
+  toast("已保存");
+  setTimeout(fillRemote, 300);
+};
+document.getElementById("db-remote-ping").onclick = ()=>{ toast("正在测试…"); A.remotePing(); };
+document.getElementById("db-remote-mkdir").onclick = ()=> A.remoteAction("mkdir", "");
+document.getElementById("db-remote-up").onclick = ()=>{
+  showSheet("上传全部备份", "把本地全部数据备份包上传到 WebDAV 目录。\n数量多时会比较久。",
+    [{ label:"开始上传", pri:true, fn:()=>{ closeSheet(); toast("正在上传…"); A.remoteAction("uploadAll", ""); } },
+     { label:"取消", fn:closeSheet }]);
+};
+
+/* 定时备份配置 */
+function fillSched(){
+  let c = {};
+  try { c = JSON.parse(A.backupSchedule ? A.backupSchedule() : "{}"); } catch(e){}
+  document.getElementById("db-sched-on").checked = !!c.on;
+  const h = String(c.hour == null ? 3 : c.hour).padStart(2, "0");
+  const m = String(c.minute == null ? 30 : c.minute).padStart(2, "0");
+  document.getElementById("db-sched-time").value = h + ":" + m;
+  document.getElementById("db-sched-tel").checked = !!c.tel;
+  const n = document.getElementById("db-sched-note");
+  if (n) n.textContent = c.on
+    ? ("下次触发：每天 " + h + ":" + m + (c.apps ? " · " + c.apps.split(",").length + " 个应用" : "") )
+    : "备份对象取上次勾选的应用与文件夹";
+}
+document.getElementById("db-sched-save").onclick = ()=>{
+  const on = document.getElementById("db-sched-on").checked;
+  const tv = (document.getElementById("db-sched-time").value || "03:30").trim();
+  const mt = tv.match(/^(\d{1,2}):(\d{2})$/);
+  if (!mt){ toast("时间格式应为 HH:mm"); return; }
+  const hh = Math.min(23, parseInt(mt[1], 10));
+  const mm = Math.min(59, parseInt(mt[2], 10));
+  const apps = [...(state.dbSel || [])].join(",");
+  const paths = (document.getElementById("db-paths").value || "").trim();
+  const tel = document.getElementById("db-sched-tel").checked;
+  if (on && !apps && !paths && !tel){ toast("先勾选要备份的应用或填文件夹"); return; }
+  A.setBackupSchedule(on, hh, mm, apps, paths, tel);
+  setTimeout(fillSched, 400);
+};
+setTimeout(fillSched, 300);
+
+document.getElementById("db-tel").onclick = ()=>{
+  showSheet("备份通讯数据", "将打包短信、通话记录、联系人数据库（含 -wal/-shm）。\n系统数据库，备份期间会有短暂读取。",
+    [{ label:"开始备份", pri:true, fn:()=>{ closeSheet(); toast("正在备份通讯数据…"); A.dbBackupTelephony(); } },
+     { label:"取消", fn:closeSheet }]);
+};
+
+state.dbComp = "gz";
+document.querySelectorAll("#seg-comp button").forEach(b=>b.onclick = ()=>{
+  document.querySelectorAll("#seg-comp button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  state.dbComp = b.dataset.v;
+});
+document.getElementById("db-path-go").onclick = ()=>{
+  const v = (document.getElementById("db-paths").value || "").trim();
+  if (!v){ toast("先填要备份的文件夹"); return; }
+  const mode = state.dbComp || "gz";
+  const label = mode === "zstd" ? "zstd（速度最快）" : mode === "none" ? "不压缩" : "gzip";
+  showSheet("备份文件夹", `${v}\n压缩：${label}`,
+    [{ label:"开始备份", pri:true, fn:()=>{ closeSheet(); toast("正在打包…"); A.dbBackupPaths(v, mode); } },
+     { label:"取消", fn:closeSheet }]);
+};
+
+/* ---------- 翻译：国内 / 国外 ---------- */
+/* 必应翻译：先取页面的 IG 与防滥用 token，再 POST ttranslatev3。
+   腾讯 transmart 接口已失效（连接超时），必应目前是国内外都能走通的免费源。 */
+let bingTok = null;
+async function trBing(text){
+  const now = Date.now();
+  if (!bingTok || now - bingTok.t > 5 * 60 * 1000){
+    const html = await http("https://cn.bing.com/translator");
+    const ig = (html.match(/IG:"([A-F0-9]{32})"/) || [])[1];
+    const pp = html.match(/params_AbusePreventionHelper\s*=\s*\[(\d+),\s*"([^"]+)"/);
+    if (!ig || !pp) throw new Error("必应令牌获取失败");
+    bingTok = { t: now, ig: ig, key: pp[1], tok: pp[2] };
+  }
+  const body = "fromLang=auto-detect&text=" + encodeURIComponent(text)
+             + "&to=zh-Hans&token=" + encodeURIComponent(bingTok.tok)
+             + "&key=" + encodeURIComponent(bingTok.key);
+  const r = await httpPost("https://cn.bing.com/ttranslatev3?isVertical=1&&IG=" + bingTok.ig + "&IID=translator.5023.1",
+                           body, "application/x-www-form-urlencoded");
   const j = JSON.parse(r);
-  const out = (j.auto_translation || [])[0];
-  if (!out) throw new Error("腾讯翻译无结果");
+  if (j.statusCode) { bingTok = null; throw new Error("必应返回 " + j.statusCode); }
+  const out = j && j[0] && j[0].translations && j[0].translations[0] && j[0].translations[0].text;
+  if (!out) throw new Error("必应无结果");
   return out;
 }
 async function trGoogle(text){
@@ -1021,11 +1594,15 @@ async function translate(text){
   if (!text) return "";
   const key = text.slice(0,60) + "|" + state.tr;
   if (state.trCache[key]) return state.trCache[key];
-  const order = state.tr === "cn" ? ["cn"] : state.tr === "intl" ? ["intl"] : ["cn","intl"];
+  const chain = state.tr === "cn" ? ["bing"]
+              : state.tr === "intl" ? ["google","mymemory"]
+              : ["bing","google","mymemory"];
   let lastErr = null;
-  for (const ch of order){
+  for (const ch of chain){
     try {
-      const out = ch === "cn" ? await trTencent(text) : await trGoogle(text).catch(()=>trMyMemory(text));
+      const out = ch === "bing" ? await trBing(text)
+                : ch === "google" ? await trGoogle(text)
+                : await trMyMemory(text);
       state.trCache[key] = out;
       A.cfgSet("trCache", JSON.stringify(state.trCache));
       return out;
@@ -1226,6 +1803,11 @@ async function downloadModule(m, btn){
 }
 
 /* ---------- 已安装模块页 ---------- */
+function onBatchDone(d){
+  toast((d && d.ok ? "" : "部分失败：") + ((d && d.msg) || ""));
+  if (A.modules) A.modules();
+}
+
 function renderModsList(){
   const box = document.getElementById("mods-list");
   if (!box) return;
@@ -1252,7 +1834,7 @@ function renderModsList(){
           <div class="mn">${esc(m.name)}
             ${m.enabled?"":'<span class="tag warn">已禁用</span>'}${m.pending?'<span class="tag">待生效</span>':""}</div>
           <div class="mt" style="display:flex;gap:10px;font-size:11px;color:var(--mut);margin-top:3px">
-            ${m.ver?"<span>v"+esc(m.ver)+"</span>":""}${m.size?"<span>"+esc(m.size)+"</span>":""}
+            ${m.ver?"<span>"+verLabel(m.ver)+"</span>":""}${m.size?"<span>"+esc(m.size)+"</span>":""}
             ${kind==="xposed"?"<span>"+esc(m.id)+"</span>":""}
           </div>
         </div>
@@ -1275,7 +1857,7 @@ function openModuleDetail(m){
   openSub("mdet", m.name, m.kind === "xposed" ? "Xposed 模块" : "Root 模块");
   set("md-title2", m.name);
   set("md-n", m.name);
-  set("md-v", m.ver ? ("v" + m.ver + (m.verCode ? " (" + m.verCode + ")" : "")) : "—");
+  set("md-v", m.ver ? (verLabel(m.ver) + (m.verCode ? " (" + m.verCode + ")" : "")) : "—");
   set("md-s", m.size || "—");
   set("md-k", m.kind === "xposed" ? "Xposed / LSPosed" : "Root（KSU / Magisk）");
   document.getElementById("md-d2").textContent = m.desc || "（该模块没有提供介绍）";
@@ -1452,7 +2034,7 @@ function filterMods(){
     el.style.display = (!q || hay.includes(q)) ? "" : "none";
   });
 }
-document.getElementById("q-mod").oninput = filterMods;
+document.getElementById("q-mod").oninput = debounce(filterMods);
 document.querySelectorAll("#sort-mod .chip").forEach(b=>b.onclick = ()=>{
   document.querySelectorAll("#sort-mod .chip").forEach(x=>x.classList.remove("on"));
   b.classList.add("on"); filterMods();
@@ -1542,17 +2124,7 @@ function doImportText(txt){
   } catch(e){ toast("导入失败：格式错误"); }
 }
 
-/* ---------- 温控常驻通知 ---------- */
-(function bindTuneNotify(){
-  const b = document.getElementById("btn-tune-notify");
-  if (!b) return;
-  let on = false;
-  b.onclick = ()=>{
-    on = !on;
-    if (on){ A.startTuneNotify(); b.textContent = "关闭"; b.classList.add("ghost"); }
-    else { A.stopTuneNotify(); b.textContent = "开启"; b.classList.remove("ghost"); }
-  };
-})();
+/* ---------- 温控常驻通知（面板已移除，保留占位） ---------- */
 
 /* ---------- 权限管理 ---------- */
 const PERMS = [
@@ -1598,6 +2170,13 @@ document.addEventListener("visibilitychange", ()=>{
 
 
 document.getElementById("btn-support").onclick = ()=> openSub("support","打赏与交流群","");
+// 一键诊断：设备 / ROM / Root 后端 / 模块 / 分区 汇总成文本
+document.getElementById("btn-diag").onclick = ()=>{
+  try {
+    const p = A.exportDiag ? A.exportDiag() : "";
+    toast(p ? ("诊断已导出\n" + p) : "导出失败");
+  } catch (e) { toast("导出失败"); }
+};
 document.getElementById("btn-copy-group").onclick = ()=>{
   if (A.copyText) A.copyText("1137331073");
   toast("群号已复制：1137331073");
@@ -1693,6 +2272,34 @@ document.getElementById("gh-link").onclick = ()=> A.openUrl("https://github.com/
 
 /* ---------- toast ---------- */
 let toastTimer = null;
+/* 骨架屏：列表加载态统一用它，替代「读取中…」文本 */
+function skeleton(rows){
+  const n = rows || 4;
+  return '<div class="glass skeleton">' +
+    Array.from({length:n}, ()=>'<div class="sk-row"></div>').join('') + '</div>';
+}
+
+/* 顶部状态条：成功/警告/错误，3 秒自动收起，点击立即收起 */
+let bannerTimer = null;
+function banner(text, tone){
+  let el = document.getElementById("omnix-banner");
+  if (!el){ el = document.createElement("div"); el.id = "omnix-banner"; document.body.appendChild(el); }
+  el.className = "banner" + (tone ? " " + tone : "");
+  el.textContent = String(text || "");
+  el.onclick = ()=>{ el.classList.remove("on"); };
+  requestAnimationFrame(()=> el.classList.add("on"));
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(()=> el.classList.remove("on"), 3000);
+}
+
+/* 搜索防抖：大列表每次按键全量重绘会卡，250ms 合并一次 */
+function debounce(fn, ms){
+  let t = null;
+  return function(){
+    clearTimeout(t);
+    t = setTimeout(fn, ms || 250);
+  };
+}
 function toast(msg){
   let el = document.getElementById("toast");
   if (!el){
@@ -1717,6 +2324,7 @@ applyTheme(); renderThemes(); renderSubs(); renderTools();
 document.getElementById("ab-ver").textContent = A.version ? A.version() : "1.6.0";
 refreshLocal();
 if (A.env) A.env(); else fillEnv({ root:false });
+setTimeout(contractCheck, 1200);   // 等原生桥就绪后做一次事件契约自检
 if (A.modules) A.modules();
 if (A.cfgGet("probe","0") === "1"){ setTimeout(()=>{ if (A.fontEstimate){ A.fontEstimate("key"); A.fontEstimate("full"); } }, 2500); }
 state.dlHist = (()=>{ try { return JSON.parse(A.cfgGet("dlHist","[]"))||[]; } catch(e){ return []; } })();

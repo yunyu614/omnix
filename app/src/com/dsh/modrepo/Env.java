@@ -89,17 +89,11 @@ class Env {
             o.put("root", root);
             o.put("su", suExists());
 
-            // 管理器探测
-            String[][] mgrs = {
-                {"KernelSU", "me.weishu.kernelsu"},
-                {"KernelSU-Next", "com.rifsxd.ksunext"},
-                {"SukiSU Ultra", "com.sukisu.ultra"},
-                {"Magisk", "com.topjohnwu.magisk"},
-                {"Magisk Alpha", "io.github.vvb2060.magisk"},
-                {"APatch", "com.blink.apatch"},
-            };
+            // 管理器探测（包名表统一放在 Root.MGRS，含各家 fork）
             org.json.JSONArray arr = new org.json.JSONArray();
-            for (String[] m : mgrs) {
+            java.util.Set<String> seenPkg = new java.util.HashSet<String>();
+            for (String[] m : Root.MGRS) {
+                if (!seenPkg.add(m[1])) continue;
                 String v = ver(a, m[1]);
                 if (v != null && v.length() > 0) {
                     arr.put(new JSONObject().put("name", m[0]).put("pkg", m[1]).put("ver", v)
@@ -113,13 +107,32 @@ class Env {
                 else if (!sh("ls /data/adb/magisk 2>/dev/null").isEmpty()) arr.put(new JSONObject().put("name", "Magisk").put("pkg", "").put("ver", "已加载"));
             }
             o.put("managers", arr);
-            o.put("selinux", sh("getenforce"));
+            // 普通应用域既读不到 /sys/fs/selinux/enforce 也跑不了 getenforce，统一走 su
+            String sel = Root.su("cat /sys/fs/selinux/enforce 2>/dev/null").trim();
+            if (sel.isEmpty()) sel = Root.su("getenforce 2>/dev/null").trim();
+            o.put("selinux", "1".equals(sel) ? "Enforcing"
+                    : "0".equals(sel) ? "Permissive"
+                    : (sel.isEmpty() ? "未知" : sel));
             try {
                 int ui = android.content.res.Resources.getSystem().getConfiguration().uiMode;
                 o.put("dark", (ui & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                         == android.content.res.Configuration.UI_MODE_NIGHT_YES);
             } catch (Exception ignored) {}
             o.put("ksu", sh("cat /data/adb/ksu/version 2>/dev/null || true"));
+            // root 后端统一抽象（KSU / KSUN / SukiSU / Magisk / APatch 各自命令差异在这里收口）
+            Root.detect();
+            o.put("rootKind", Root.kind == Root.MAGISK ? "magisk"
+                    : Root.kind == Root.KSU ? "ksu"
+                    : Root.kind == Root.APATCH ? "apatch" : "none");
+            o.put("rootName", Root.kindName);
+            o.put("rootVer", Root.version);
+            o.put("rootBin", Root.binPath);
+            // 厂商 / ROM 识别
+            Rom.detect();
+            o.put("vendor", Rom.vendor);
+            o.put("vendorLabel", Rom.vendorLabel);
+            o.put("romName", Rom.romName);
+            o.put("partitionDir", Rom.blockBy);
         } catch (Exception e) {
             try { o.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) {}
         }

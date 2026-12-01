@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     static final int REQ_IMPORT = 1001;
     static final int REQ_FLASH = 1002;
+    static MainActivity self = null;
     String pendingDev = null;
     WebView web;
     Handler ui = new Handler();
@@ -30,6 +31,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        self = this;
         requestPermissions(new String[]{
             "android.permission.WRITE_EXTERNAL_STORAGE",
             "android.permission.READ_EXTERNAL_STORAGE"}, 1);
@@ -110,6 +112,18 @@ public class MainActivity extends Activity {
         }});
     }
 
+    /* ===== 事件契约 =====
+       这里列出 App 实际会推给前端的事件；前端启动时会调 contract() 自检，
+       任何一边新增而另一边没接，logcat 里立刻能看到 CONTRACT-MISS。 */
+    static final String[] SYS_EVENT_IDS = {
+        "detail", "apps", "battery", "parts", "modules", "slot", "fontest",
+        "lspbundle", "spoofprops"
+    };
+    static final String[] CHANNEL_EVENTS = {
+        "env", "http", "dl", "dlp", "sys", "installed", "frozen",
+        "opdone", "batchdone", "toast", "backup"
+    };
+
     class Bridge {
         // 设备 + root 环境（异步回调 env 事件）
         @JavascriptInterface public void env() {
@@ -124,6 +138,242 @@ public class MainActivity extends Activity {
         // 设置读写
         @JavascriptInterface public void cfgSet(String k, String v) { Cfg.set(getApplicationContext(), k, v); }
         @JavascriptInterface public String cfgGet(String k, String d) { return Cfg.get(getApplicationContext(), k, d); }
+
+        // 批量开关模块：idsCsv 逗号分隔
+        @JavascriptInterface public void batchModules(final String idsCsv, final boolean enabled) {
+            new Thread(new Runnable() { public void run() {
+                String r = SysInfo.batchModules(idsCsv, enabled);
+                int i = r.indexOf('\u0001');
+                final String status = i > 0 ? r.substring(0, i) : "err";
+                final String msg = i > 0 ? r.substring(i + 1) : r;
+                final String payload;
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("ok", "ok".equals(status));
+                    o.put("msg", msg);
+                    payload = o.toString();
+                } catch (Exception e) { return; }
+                ui.post(new Runnable() { public void run() {
+                    web.evaluateJavascript("window.onNativeEvent&&window.onNativeEvent('batchdone','"
+                            + Js.e(payload) + "')", null);
+                }});
+            }}).start();
+        }
+
+        // 应用数据备份 / 恢复
+        @JavascriptInterface public void appDataBackup(final String pkg) {
+            new Thread(new Runnable() { public void run() {
+                String r = AppData.backup(pkg);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "databackup");
+                    o.put("pkg", pkg);
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        @JavascriptInterface public void appDataRestore(final String pkg, final String file) {
+            new Thread(new Runnable() { public void run() {
+                String r = AppData.restore(pkg, file);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "datarestore");
+                    o.put("pkg", pkg);
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        @JavascriptInterface public String appDataList() { return AppData.list(); }
+        @JavascriptInterface public String appDataDelete(String name) { return AppData.delete(name); }
+        @JavascriptInterface public String appDataRename(String name, String newName) { return AppData.rename(name, newName); }
+        @JavascriptInterface public String appDataExport(String name, String dest) { return AppData.exportTo(name, dest); }
+        // WebDAV 远程备份
+        @JavascriptInterface public String remoteConf() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("url", Remote.url());
+                o.put("user", Remote.user());
+                o.put("dir", Remote.subdir());
+                o.put("hasPass", !Remote.pass().isEmpty());
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface public void remoteSave(String url, String user, String pass, String dir) {
+            Remote.save(url, user, pass, dir);
+        }
+
+        @JavascriptInterface public void remotePing() {
+            new Thread(new Runnable() { public void run() {
+                String r = Remote.ping();
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "remote");
+                    o.put("act", "ping");
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        @JavascriptInterface public void remoteAction(final String act, final String arg) {
+            new Thread(new Runnable() { public void run() {
+                String r;
+                if ("mkdir".equals(act)) r = Remote.mkdir();
+                else if ("uploadAll".equals(act)) r = Remote.uploadAll();
+                else if ("upload".equals(act)) r = Remote.upload(arg);
+                else if ("download".equals(act)) r = Remote.download(arg, AppData.DIR);
+                else r = Res.err(Res.INVALID, "未知操作");
+                int i = r.indexOf('\u0001');
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "remote");
+                    o.put("act", act);
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        @JavascriptInterface public String remoteList() { return Remote.list(); }
+
+        // 定时备份配置
+        @JavascriptInterface public String backupSchedule() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                android.content.Context c = getApplicationContext();
+                o.put("on", BackupScheduler.enabled(c));
+                o.put("hour", BackupScheduler.hour(c));
+                o.put("minute", BackupScheduler.minute(c));
+                o.put("apps", BackupScheduler.apps(c));
+                o.put("paths", BackupScheduler.paths(c));
+                o.put("tel", BackupScheduler.telephony(c));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface public void setBackupSchedule(boolean on, int hour, int minute,
+                                                          String appsCsv, String pathsCsv, boolean tel) {
+            BackupScheduler.save(getApplicationContext(), on, hour, minute, appsCsv, pathsCsv, tel);
+            toast(on ? ("已开启：每天 " + String.format(java.util.Locale.US, "%02d:%02d", hour, minute))
+                     : "已关闭定时备份");
+        }
+
+        @JavascriptInterface public void dbBackupMany(final String pkgsCsv, final boolean exclude) {
+            new Thread(new Runnable() { public void run() {
+                String[] pkgs = (pkgsCsv == null ? "" : pkgsCsv).split(",");
+                String r = AppData.backupMany(pkgs, exclude);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "databackup");
+                    o.put("pkg", exclude ? "排除模式" : "批量备份");
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        @JavascriptInterface public void dbBackupTelephony() {
+            new Thread(new Runnable() { public void run() {
+                String r = AppData.backupTelephony("gz");
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "databackup");
+                    o.put("pkg", "短信/通话");
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        @JavascriptInterface public void dbBackupPaths(final String paths, final String mode) {
+            new Thread(new Runnable() { public void run() {
+                String r = AppData.backupPaths(paths, mode);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("kind", "databackup");
+                    o.put("pkg", "自定义文件夹");
+                    putRes(o, r);
+                    push("opdone", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        // 批量冻结/启用：一次 SELinux 窗口处理多个包
+        @JavascriptInterface public void freezeMany(final String pkgsCsv, final boolean disable) {
+            new Thread(new Runnable() { public void run() {
+                String[] pkgs = (pkgsCsv == null ? "" : pkgsCsv).split(",");
+                String r = Rom.freezeMany(pkgs, disable);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("batch", true);
+                    o.put("disable", disable);
+                    o.put("count", pkgs.length);
+                    putRes(o, r);
+                    push("frozen", o.toString());
+                } catch (Exception ignored) {}
+            }}).start();
+        }
+
+        // 一键诊断报告：写入 Download/Omnix/omnix-diag-*.txt，返回路径
+        @JavascriptInterface public String exportDiag() {
+            try {
+                String dir = "/storage/emulated/0/Download/Omnix";
+                new java.io.File(dir).mkdirs();
+                String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                        .format(new java.util.Date());
+                java.io.File f = new java.io.File(dir, "omnix-diag-" + ts + ".txt");
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                fo.write(SysInfo.diag().getBytes("UTF-8"));
+                fo.close();
+                return f.getAbsolutePath();
+            } catch (Exception e) { return ""; }
+        }
+
+        /** 把 "状态\u0001信息\u0001细节\u0001错误码" 拆进 JSON，兼容旧两段格式 */
+        private void putRes(org.json.JSONObject o, String r) throws Exception {
+            String[] p = (r == null ? "" : r).split("\u0001", -1);
+            o.put("ok", "ok".equals(p[0]));
+            o.put("msg", p.length > 1 ? p[1] : "");
+            o.put("detail", p.length > 2 ? p[2] : "");
+            o.put("code", p.length > 3 ? p[3] : "");
+        }
+
+        // 事件契约：前端据此自检有没有漏接的事件
+        @JavascriptInterface public String contract() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                org.json.JSONArray a = new org.json.JSONArray();
+                for (String x : SYS_EVENT_IDS) a.put(x);
+                o.put("sys", a);
+                org.json.JSONArray b = new org.json.JSONArray();
+                for (String x : CHANNEL_EVENTS) b.put(x);
+                o.put("channels", b);
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        // 强制重新探测 root 后端（授权后点一下就能刷新能力位）
+        @JavascriptInterface public void rootReset() {
+            new Thread(new Runnable() { public void run() {
+                Root.reset();
+                Rom.reset();
+                final String r = Root.report();
+                ui.post(new Runnable() { public void run() {
+                    web.evaluateJavascript("window.onNativeEvent&&window.onNativeEvent('env','"
+                            + Js.e(Env.snapshot(MainActivity.this)) + "')", null);
+                }});
+            }}).start();
+        }
+
+        // Root 后端详情（Magisk / KernelSU / KernelSU-Next / SukiSU / APatch...）
+        @JavascriptInterface public String rootInfo() { return Root.report(); }
+        // ROM / 厂商信息（HyperOS / ColorOS / OriginOS / MagicOS / OneUI...）
+        @JavascriptInterface public String romInfo() { return Rom.report().toString(); }
 
         // 备份导出：写入 Download/ModRepo/，返回完整路径
         @JavascriptInterface public String exportBackup(String json) {
@@ -163,9 +413,9 @@ public class MainActivity extends Activity {
                     getWindow().setNavigationBarColor(c);
                     int f = getWindow().getDecorView().getSystemUiVisibility();
                     if (darkIcons)
-                        f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* LIGHT_NAVIGATION_BAR(API26) */;
                     else
-                        f &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                        f &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* LIGHT_NAVIGATION_BAR(API26) */);
                     getWindow().getDecorView().setSystemUiVisibility(f);
                     web.setBackgroundColor(c);
                     getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(c));
@@ -339,13 +589,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void freezePkg(final String pkg, final boolean disable) {
             new Thread(new Runnable() { public void run() {
                 String r = SysInfo.freeze(pkg, disable);
-                int i = r.indexOf('\u0001');
                 try {
                     org.json.JSONObject o = new org.json.JSONObject();
                     o.put("pkg", pkg);
                     o.put("disable", disable);
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
+                    putRes(o, r);
                     push("frozen", o.toString());
                 } catch (Exception ignored) {}
             }}).start();
@@ -360,13 +608,15 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void installZip(final String path) {
             new Thread(new Runnable() { public void run() {
-                String out = SysInfo.rootExec(
-                    "B=$(which ksud); M=$(which magisk); P=$(which apd); " +
-                    "if [ -n \"$B\" ]; then $B module install '" + path + "' 2>&1; " +
-                    "elif [ -n \"$M\" ]; then $M --install-module '" + path + "' 2>&1; " +
-                    "elif [ -n \"$P\" ]; then $P module install '" + path + "' 2>&1; " +
-                    "else echo '未找到 ksud / magisk / apd'; fi");
-                pushInstall(path, "zip", out);
+                String r = Root.installModule(path);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("path", path);
+                    o.put("kind", "zip");
+                    o.put("backend", Root.label());
+                    putRes(o, r);
+                    push("installed", o.toString());
+                } catch (Exception ignored) {}
             }}).start();
         }
         private void pushInstall(String path, String kind, String out) {
@@ -519,8 +769,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openManager() {
             ui.post(new Runnable() { public void run() {
                 String[] pkgs = { "me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.ultra",
-                        "com.topjohnwu.magisk", "io.github.vvb2060.magisk", "com.blink.apatch",
-                        "org.lsposed.manager" };
+                        "com.sukisu.sukisu", "com.resukisu.resukisu", "com.zhuo.mksu",
+                        "com.topjohnwu.magisk", "io.github.vvb2060.magisk", "io.github.huskydg.magisk",
+                        "me.bmax.apatch", "com.blink.apatch", "org.lsposed.manager" };
                 for (String p : pkgs) {
                     try {
                         android.content.Intent i = getPackageManager().getLaunchIntentForPackage(p);
@@ -639,239 +890,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String sample() {
             try { return SysTune.sample(MainActivity.this); } catch (Exception e) { return "{}"; }
         }
-        @JavascriptInterface public void chargeProbe() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "chargeprobe");
-                    o.put("data", new org.json.JSONObject(SysTune.chargeProbe()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void chargeNodes() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "chargenodes");
-                    o.put("data", new org.json.JSONObject(SysTune.chargeNodes()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void chargeStop(final boolean stop) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.chargeStop(stop);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "chgstop");
-                    o.put("ok", true);
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void guardStart(final int cap, final int temp) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.guardStart(cap, temp, 0, 16);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "guard");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void guardStop() {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.guardStop();
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "guard");
-                    o.put("ok", true);
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void guardStatus() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "guardstatus");
-                    o.put("data", new org.json.JSONObject(SysTune.guardStatus()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void chargeBoost() {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.chargeBoost();
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "boost");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void chargeRestoreBoost() {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.chargeRestore();
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "boost");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void chargeState() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "chargestate");
-                    o.put("data", new org.json.JSONObject(SysTune.chargeState()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void setChargeLevel(final int level) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.setChargeLevel(level);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "charge");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void setChargeMa(final String node, final int ma) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.setChargeMa(node, ma);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "charge");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void tuneDaemon(final int hi, final int lo, final int ratio, final boolean start) {
-            new Thread(new Runnable() { public void run() {
-                String r = start ? SysTune.daemonStart(hi, lo, ratio) : SysTune.daemonStop();
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "daemon");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void tuneBoot(final int hi, final int lo, final int ratio, final boolean enable) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.daemonBoot(hi, lo, ratio, enable);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "boot");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void tuneStatus() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "tunestatus");
-                    o.put("data", new org.json.JSONObject(SysTune.daemonStatus()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void tuneCpu() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "cpu");
-                    o.put("data", new org.json.JSONArray(SysTune.cpu()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void tuneThermal() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "thermal");
-                    o.put("data", new org.json.JSONArray(SysTune.thermal()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void setCpu(final String path, final String field, final String value) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.setCpu(path, field, value);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "cpu");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void tuneCharge() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "charge");
-                    o.put("data", new org.json.JSONArray(SysTune.charge()));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void setCharge(final String node, final String ua) {
-            new Thread(new Runnable() { public void run() {
-                String r = SysTune.setCharge(node, ua);
-                int i = r.indexOf('\u0001');
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("kind", "charge");
-                    o.put("ok", r.startsWith("ok"));
-                    o.put("msg", i > 0 ? r.substring(i + 1) : r);
-                    push("opdone", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
-        @JavascriptInterface public void usageStats() {
-            new Thread(new Runnable() { public void run() {
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("id", "usage");
-                    o.put("data", new org.json.JSONObject(SysTune.usage(MainActivity.this)));
-                    push("sys", o.toString());
-                } catch (Exception ignored) {}
-            }}).start();
-        }
+
         @JavascriptInterface public String pkgIcons(String csv) {
             try { return SysTune.icons(MainActivity.this, csv == null ? "" : csv); }
             catch (Exception e) { return "{}"; }

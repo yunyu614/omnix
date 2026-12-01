@@ -621,3 +621,32 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .perm-state i{width:7px;height:7px;border-radius:50%;background:#d9534f}
 .perm-state.ok{color:#2fa56a}
 .perm-state.ok i{background:#2fa56a}
+
+/* 应用多选 */
+.mgr.sel{border-color:var(--acc,#0c8f9e);box-shadow:0 0 0 2px rgba(12,143,158,.35) inset}
+
+/* ---------- P5 基础件：骨架屏 / 状态条 ---------- */
+.skeleton{padding:4px 0}
+.skeleton .sk-row{height:58px;border-radius:14px;margin:8px 0;
+  background:linear-gradient(100deg,rgba(255,255,255,.06) 20%,rgba(255,255,255,.13) 40%,rgba(255,255,255,.06) 60%);
+  background-size:220% 100%;animation:sk 1.25s linear infinite}
+@keyframes sk{from{background-position:120% 0}to{background-position:-80% 0}}
+
+.banner{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top));
+  z-index:40;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.45;
+  background:rgba(24,38,52,.94);color:#eaf2ff;backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.08);box-shadow:0 8px 24px rgba(0,0,0,.28);
+  transform:translateY(-14px);opacity:0;transition:.22s ease}
+.banner.on{transform:none;opacity:1}
+.banner.good{border-color:rgba(47,165,106,.5)}
+.banner.warn{border-color:rgba(217,161,60,.55)}
+.banner.bad{border-color:rgba(217,83,79,.55)}
+
+/* ---------- 首页两列信息行 ---------- */
+.k-row.two{display:flex;justify-content:space-between;gap:14px}
+.k-row.two .kv{display:flex;align-items:baseline;gap:6px;min-width:0;flex:1}
+.k-row.two .kv:last-child{justify-content:flex-end;text-align:right}
+.k-row.two .kv b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.k-row.two .lbl{flex:none}
+#health-card .set-row{align-items:center}
+#health-card .set-row .btn{flex:none}

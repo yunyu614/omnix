@@ -172,24 +172,17 @@ class SysInfo {
 
     /** disable=true 冻结，false 启用 */
     static String freeze(String pkg, boolean disable) {
-        String cmd = disable ? "pm disable-user --user 0 " : "pm enable ";
-        cmd += pkg;
-        String out = rootExec(cmd + " 2>&1");
-        boolean ok = out.toLowerCase().contains("new state") || out.toLowerCase().contains("disabled-user")
-                || out.toLowerCase().contains("enabled") || out.isEmpty();
-        return (ok ? "ok" : "err") + "\u0001" + out.trim();
+        // 交给厂商层：自动处理 pm 被拦的 ROM（ColorOS / vivo 等）
+        return Rom.freeze(pkg, disable);
     }
 
+    /** 统一走 Root 层：带超时，避免某个命令卡死把线程挂住 */
     static String rootExec(String cmd) {
-        try {
-            Process p = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            StringBuilder sb = new StringBuilder();
-            String l;
-            while ((l = r.readLine()) != null) sb.append(l).append('\n');
-            r.close(); p.waitFor();
-            return sb.toString();
-        } catch (Exception e) { return ""; }
+        return Root.su(cmd) + "\n";
+    }
+
+    static String rootExec(String cmd, int timeoutMs) {
+        return Root.su(cmd, timeoutMs) + "\n";
     }
 
     /* ---------------- 电池 ---------------- */
@@ -283,12 +276,82 @@ class SysInfo {
         return (ok ? "ok" : "err") + "\u0001" + out + "\u0001" + r.trim();
     }
 
-    /** 把镜像刷入分区（危险操作，调用方需二次确认） */
+    /** 分区容量（字节）；-1 表示取不到 */
+    static long partSize(String dev) {
+        String s = rootExec("blockdev --getsize64 " + dev + " 2>/dev/null").trim();
+        try { if (!s.isEmpty()) return Long.parseLong(s.replaceAll("[^0-9]", "")); } catch (Exception ignored) {}
+        String real = rootExec("readlink -f " + dev).trim();
+        if (!real.isEmpty()) {
+            String name = real.substring(real.lastIndexOf('/') + 1);
+            String sz = read("/sys/class/block/" + name + "/size");
+            try { if (!sz.isEmpty()) return Long.parseLong(sz.trim()) * 512L; } catch (Exception ignored) {}
+        }
+        return -1;
+    }
+
+    /**
+     * 刷入镜像：刷前校验容量、自动备份原分区、刷后抽样校验。
+     * 任何一步失败都不继续往下刷，避免把设备刷成砖。
+     */
     static String flashPart(String dev, String img) {
-        String r = rootExec("dd if='" + img + "' of='" + dev + "' bs=4M 2>&1; sync; echo DONE");
+        if (dev == null || !dev.startsWith("/dev/block/")) return "err\u0001非法分区路径";
+        java.io.File f = new java.io.File(img == null ? "" : img);
+        if (!f.exists() || f.length() == 0) return "err\u0001镜像文件不存在或为空";
+
+        long size = f.length();
+        long cap = partSize(dev);
+
+        // 空镜像 / 全零镜像直接拒绝：这类文件刷进去等于把分区写空
+        String head = rootExec("dd if='" + img + "' bs=512 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n'").trim();
+        if (head.isEmpty() || head.replaceAll("0", "").isEmpty())
+            return "err\u0001镜像看起来是空的（前 512 字节全零），已阻止刷入";
+
+        // Android boot 镜像特征：分区不是 boot 类却带 ANDROID! 头时提示（不阻断）
+        String warn = "";
+        if (head.contains("414e44524f494421") && !dev.contains("boot")) // "ANDROID!"
+            warn = "\n提示：这是 Android boot 镜像，目标分区看起来不是 boot";
+        if (cap > 0 && size > cap)
+            return "err\u0001镜像 " + fmtBytes(size) + " 超过分区容量 " + fmtBytes(cap) + "，已阻止刷入";
+
+        // 自动备份原分区（<=512MB 才备份，避免写满存储）
+        String backup = "";
+        if (cap > 0 && cap <= 512L * 1024 * 1024) {
+            String name = dev.substring(dev.lastIndexOf('/') + 1);
+            String dir = "/storage/emulated/0/Download/Omnix/backup";
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date());
+            String path = dir + "/" + name + "-" + ts + ".img";
+            rootExec("mkdir -p '" + dir + "'");
+            String b = rootExec("dd if='" + dev + "' of='" + path + "' bs=4M 2>&1; sync; echo DONE", 180000);
+            if (b.contains("DONE")) backup = path;
+        }
+
+        String r = rootExec("dd if='" + img + "' of='" + dev + "' bs=4M conv=fsync 2>&1; sync; echo DONE", 300000);
         boolean ok = r.contains("DONE") && !r.toLowerCase().contains("no space")
-                && !r.toLowerCase().contains("permission denied");
-        return (ok ? "ok" : "err") + "\u0001" + r.trim();
+                && !r.toLowerCase().contains("permission denied") && !r.toLowerCase().contains("error");
+
+        // 校验：小分区（<=64MB）全量 sha256 对比，大分区做前 8MB 抽样
+        String verify = "";
+        boolean mismatch = false;
+        if (ok) {
+            boolean full = cap > 0 && cap <= 64L * 1024 * 1024 && size == cap;
+            if (full) {
+                String ai = rootExec("sha256sum '" + img + "' 2>/dev/null | cut -d' ' -f1").trim();
+                String bd = rootExec("dd if='" + dev + "' bs=4M 2>/dev/null | sha256sum | cut -d' ' -f1", 180000).trim();
+                if (!ai.isEmpty() && ai.equals(bd)) verify = "全量校验通过";
+                else if (!bd.isEmpty()) { verify = "全量校验不一致"; mismatch = true; }
+            } else {
+                String a8 = rootExec("dd if='" + img + "' bs=1M count=8 2>/dev/null | sha256sum | cut -d' ' -f1").trim();
+                String b8 = rootExec("dd if='" + dev + "' bs=1M count=8 2>/dev/null | sha256sum | cut -d' ' -f1").trim();
+                if (!a8.isEmpty() && a8.equals(b8)) verify = "抽样校验通过（前 8MB）";
+                else if (!b8.isEmpty()) { verify = "抽样校验不一致"; mismatch = true; }
+            }
+        }
+
+        String msg = r.trim();
+        if (!warn.isEmpty()) msg += warn;
+        if (!backup.isEmpty()) msg += "\n原分区已备份: " + backup;
+        if (!verify.isEmpty()) msg += "\n" + verify;
+        return (ok && !mismatch ? "ok" : "err") + "\u0001" + msg;
     }
 
     static final String[] KEY_PARTS = { "persist", "modemst1", "modemst2", "fsg", "fsc",
@@ -505,35 +568,50 @@ class SysInfo {
     /** 卸载：root 模块删目录，xposed 模块卸载 APK */
     /** 禁用/启用模块：优先 ksud，其次 Magisk 的 disable 文件 */
     static String setModuleEnabled(String id, boolean enabled) {
-        if (id == null || id.contains("/") || id.contains("..")) return "err\u0001非法 ID";
-        String out;
-        if (!rootExec("which ksud 2>/dev/null").trim().isEmpty()) {
-            out = rootExec("ksud module " + (enabled ? "enable " : "disable ") + id + " 2>&1; echo DONE");
-        } else {
-            String dir = "/data/adb/modules/" + id + "/disable";
-            out = rootExec((enabled ? "rm -f '" + dir + "'" : "touch '" + dir + "'") + " && echo DONE");
-        }
-        return (out.contains("DONE") ? "ok" : "err") + "\u0001" + out.trim();
+        // 走 Root 抽象层：KSU 系用 ksud，Magisk/APatch 用各自命令，最后回退标记文件
+        return Root.setModuleEnabled(id, enabled);
     }
 
     /** 运行模块 action.sh */
+    /** 批量启用/停用：一次处理多个模块，返回成功数与失败明细 */
+    static String batchModules(String idsCsv, boolean enabled) {
+        java.util.List<String> ids = new java.util.ArrayList<String>();
+        if (idsCsv != null) {
+            for (String x : idsCsv.split(",")) {
+                x = x.trim();
+                if (!x.isEmpty()) ids.add(x);
+            }
+        }
+        if (ids.isEmpty()) return "err\u0001没有可操作的模块";
+        int ok = 0, fail = 0;
+        StringBuilder log = new StringBuilder();
+        for (String id : ids) {
+            String r = Root.setModuleEnabled(id, enabled);
+            if (r.startsWith("ok")) ok++;
+            else {
+                fail++;
+                int i = r.indexOf('\u0001');
+                log.append(id).append(": ").append(i > 0 ? r.substring(i + 1) : r).append('\n');
+            }
+        }
+        String head = (enabled ? "启用" : "停用") + " 成功 " + ok + " 个"
+                + (fail > 0 ? "，失败 " + fail + " 个" : "");
+        return (fail == 0 ? "ok" : "err") + "\u0001" + head + (log.length() > 0 ? "\n" + log : "");
+    }
+
     static String moduleAction(String id) {
-        String out;
-        if (!rootExec("which ksud 2>/dev/null").trim().isEmpty())
-            out = rootExec("ksud module action " + id + " 2>&1; echo DONE");
-        else
-            out = rootExec("sh /data/adb/modules/" + id + "/action.sh 2>&1; echo DONE");
-        return (out.contains("DONE") ? "ok" : "err") + "\u0001" + out.trim();
+        return Root.moduleAction(id);
     }
 
     static String uninstallModule(String id, String kind) {
-        if (id == null || id.isEmpty() || id.contains("..") || id.contains("/") || id.contains(" "))
-            return "err\u0001非法标识";
-        String out = "xposed".equals(kind)
-                ? rootExec("pm uninstall --user 0 " + id + " 2>&1; echo DONE")
-                : rootExec("rm -rf '/data/adb/modules/" + id + "' && echo DONE");
-        boolean ok = out.contains("Success") || (out.contains("DONE") && !out.toLowerCase().contains("failure"));
-        return (ok ? "ok" : "err") + "\u0001" + out.trim();
+        if ("xposed".equals(kind)) {
+            if (id == null || id.isEmpty() || id.contains("..") || id.contains("/") || id.contains(" "))
+                return "err\u0001非法标识";
+            String out = rootExec("pm uninstall --user 0 " + id + " 2>&1; echo DONE");
+            boolean ok = out.contains("Success") || (out.contains("DONE") && !out.toLowerCase().contains("failure"));
+            return (ok ? "ok" : "err") + "\u0001" + out.trim();
+        }
+        return Root.uninstallModule(id);
     }
 
     /** A/B 槽位信息 */
@@ -551,6 +629,64 @@ class SysInfo {
             o.put("count", slots);
         } catch (Exception ignored) {}
         return o.toString();
+    }
+
+    /** 一键诊断报告：设备 / ROM / Root 后端 / 模块 / 分区，导出成文本方便排障 */
+    static String diag() {
+        StringBuilder sb = new StringBuilder();
+        String ts = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date());
+        sb.append("Omnix 诊断报告\n").append(ts).append("\n\n");
+
+        sb.append("[设备]\n");
+        sb.append("  品牌型号  ").append(Build.BRAND).append(' ').append(Build.MODEL).append('\n');
+        sb.append("  代号      ").append(Build.DEVICE).append('\n');
+        sb.append("  系统      Android ").append(Build.VERSION.RELEASE)
+          .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
+        sb.append("  版本号    ").append(Build.DISPLAY).append('\n');
+        sb.append("  ABI       ")
+          .append(Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "?")
+          .append('\n');
+        sb.append("  内核      ").append(rootExec("uname -r").trim()).append("\n\n");
+
+        Rom.detect();
+        sb.append("[ROM]\n");
+        sb.append("  厂商      ").append(Rom.vendorLabel).append(" (").append(Rom.vendor).append(")\n");
+        sb.append("  版本      ").append(Rom.romName).append('\n');
+        sb.append("  分区目录  ").append(Rom.blockBy).append('\n');
+        sb.append("  A/B 槽位  ").append(rootExec("getprop ro.boot.slot_suffix").trim()).append('\n');
+        sb.append("  pm 可用   ").append(Rom.pmBlocked() ? "否（被 ROM 拦截，冻结需额外方案）" : "是").append("\n\n");
+
+        Root.detect();
+        sb.append("[Root]\n");
+        sb.append("  后端      ").append(Root.kindName.isEmpty() ? "未检测到" : Root.kindName).append('\n');
+        sb.append("  版本      ").append(Root.version.isEmpty() ? "-" : Root.version).append('\n');
+        sb.append("  可执行    ").append(Root.binPath.isEmpty() ? "-" : Root.binPath).append('\n');
+        sb.append("  su 可用   ").append(Root.hasRoot() ? "是" : "否").append('\n');
+        sb.append("  SELinux   ").append(rootExec("getenforce").trim()).append("\n\n");
+
+        sb.append("[模块]\n");
+        try {
+            JSONArray mods = new JSONArray(modules());
+            int on = 0, off = 0, pend = 0;
+            for (int i = 0; i < mods.length(); i++) {
+                JSONObject o = mods.optJSONObject(i);
+                if (o == null) continue;
+                if (o.optBoolean("enabled", true)) on++; else off++;
+                if (o.optBoolean("pending", false)) pend++;
+            }
+            sb.append("  总数      ").append(mods.length()).append("（启用 ").append(on)
+              .append(" / 停用 ").append(off).append(" / 待重启 ").append(pend).append("）\n");
+        } catch (Exception e) {
+            sb.append("  读取失败  ").append(e.getMessage()).append('\n');
+        }
+        int partCnt = 0;
+        for (String l : rootExec("ls " + Rom.blockBy + " 2>/dev/null").split("\n")) {
+            if (!l.trim().isEmpty()) partCnt++;
+        }
+        sb.append("\n[分区]\n");
+        sb.append("  可见数量  ").append(partCnt).append('\n');
+        sb.append("  存储      ").append(rootExec("df -h /data | tail -1").trim()).append('\n');
+        return sb.toString();
     }
 
     static String fmtSize(long kb) {

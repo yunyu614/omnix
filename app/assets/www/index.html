@@ -35,12 +35,25 @@
           <i class="dot" id="mgr-dot"></i>
         </div>
         <div class="hero-info">
-          <div class="k-row"><span class="lbl">Root 实现</span><b id="e-mgr">检测中…</b></div>
-          <div class="k-row"><span class="lbl">版本</span><b id="e-mgrver">—</b></div>
-          <div class="k-row"><span class="lbl">SELinux</span><b id="e-selinux">—</b></div>
+          <div class="k-row two">
+            <span class="kv"><span class="lbl">Root</span><b id="e-mgr">检测中…</b></span>
+            <span class="kv"><span class="lbl">版本</span><b id="e-mgrver">—</b></span>
+          </div>
+          <div class="k-row two">
+            <span class="kv"><span class="lbl">系统</span><b id="e-rom">—</b></span>
+            <span class="kv"><span class="lbl">SELinux</span><b id="e-selinux">—</b></span>
+          </div>
         </div>
       </div>
       <div class="chips" id="env-chips"></div>
+    </div>
+
+    <div class="glass card" id="health-card">
+      <div class="set-row">
+        <div class="set-l"><b>能力体检</b><span class="lbl">当前环境能做什么</span></div>
+        <button class="btn sm ghost" id="btn-recheck">重测</button>
+      </div>
+      <div class="chips" id="health-chips"></div>
     </div>
 
     <div class="mcounts">
@@ -73,7 +86,7 @@
       <button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2>设备详情</h2>
     </div>
-    <div id="dev-body"><div class="glass card"><div class="empty">读取中…</div></div></div>
+    <div id="dev-body"><div class="glass skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div></div>
   </section>
 
   <!-- 模块 -->
@@ -103,7 +116,10 @@
       <h2>已安装模块</h2><span class="cnt" id="mods-cnt"></span>
     </div>
 
-    <div class="list" id="mods-list"><div class="glass card"><div class="empty">读取中…</div></div></div>
+    <div class="seg" id="seg-batch" style="margin:0 4px 10px">
+      <button data-v="on">全部启用</button><button data-v="off">全部停用</button>
+    </div>
+    <div class="list" id="mods-list"><div class="glass skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div></div>
   </section>
 
   <!-- 下载器 -->
@@ -166,7 +182,7 @@
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q-app" placeholder="搜索应用名 / 包名">
     </div>
-    <div class="list" id="app-list"><div class="glass card"><div class="empty">读取中…</div></div></div>
+    <div class="list" id="app-list"><div class="glass skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div></div>
   </section>
 
   <!-- 电池 -->
@@ -176,7 +192,7 @@
       <h2>镜像分区</h2><span class="cnt" id="part-cnt"></span>
     </div>
     <p class="note" style="margin:0 4px 10px">导出：把分区镜像 dd 到 Download/ModRepo/partitions/；刷入：选择 .img 写回分区（高危，请确认镜像与分区匹配）。</p>
-    <div class="list" id="part-list"><div class="glass card"><div class="empty">读取中…</div></div></div>
+    <div class="list" id="part-list"><div class="glass skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div></div>
   </section>
 
   <!-- 模块详情 -->
@@ -196,6 +212,82 @@
       <p class="md-desc" id="md-d2">—</p>
     </div>
     <div class="md-actions" id="md-acts"></div>
+  </section>
+
+  <!-- 数据备份 -->
+  <section class="page" id="p-databak">
+    <div class="sub-head">
+      <button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>数据备份</h2><span class="cnt" id="db-cnt">—</span>
+    </div>
+    <div class="chips scroll" id="seg-db">
+      <button class="chip on" data-v="apps">应用</button>
+      <button class="chip" data-v="packs">备份包</button>
+    </div>
+    <div class="searchbar">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q-db" placeholder="搜索应用 / 备份包">
+    </div>
+    <div class="list" id="db-list"><div class="glass skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div></div>
+
+    <div class="glass card" id="db-extra">
+      <div class="set-row">
+        <div class="set-l"><b>其他内容</b><span class="lbl">短信 / 通话 / 自定义文件夹</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" id="db-tel">短信 + 通话 + 联系人</button>
+      </div>
+      <div class="searchbar" style="margin-top:10px">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="db-paths" placeholder="/sdcard/DCIM,/sdcard/Download 逗号分隔">
+      </div>
+      <div class="seg" id="seg-comp" style="margin-top:8px">
+        <button data-v="gz" class="on">gzip</button>
+        <button data-v="zstd">zstd 快</button>
+        <button data-v="none">不压缩</button>
+      </div>
+      <div style="margin-top:8px">
+        <button class="btn sm" id="db-path-go">备份这些文件夹</button>
+      </div>
+    </div>
+
+    <div class="glass card" id="db-sched">
+      <div class="set-row">
+        <div class="set-l"><b>定时备份</b><span class="lbl">每天固定时间自动备份</span></div>
+        <button class="btn sm ghost" id="db-sched-save">保存</button>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px">
+          <input type="checkbox" id="db-sched-on"> 启用
+        </label>
+        <input id="db-sched-time" value="03:30" style="width:92px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:inherit;font-size:13px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px">
+          <input type="checkbox" id="db-sched-tel"> 含短信/通话
+        </label>
+      </div>
+      <p class="note" id="db-sched-note" style="margin-top:8px">备份对象取上次勾选的应用与文件夹</p>
+    </div>
+
+    <div class="glass card" id="db-remote">
+      <div class="set-row">
+        <div class="set-l"><b>远程备份（WebDAV）</b><span class="lbl">上传备份包到自己的网盘 / NAS</span></div>
+        <button class="btn sm ghost" id="db-remote-save">保存</button>
+      </div>
+      <div class="searchbar" style="margin-top:8px">
+        <input id="db-remote-url" placeholder="https://dav.example.com/remote.php/dav/files/user">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <input id="db-remote-user" placeholder="账号" style="flex:1;min-width:120px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:inherit;font-size:13px">
+        <input id="db-remote-pass" placeholder="密码" type="password" style="flex:1;min-width:120px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:inherit;font-size:13px">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <input id="db-remote-dir" placeholder="子目录" value="omnix" style="width:130px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:inherit;font-size:13px">
+        <button class="btn sm ghost" id="db-remote-ping">测试</button>
+        <button class="btn sm ghost" id="db-remote-mkdir">建目录</button>
+        <button class="btn sm" id="db-remote-up">上传全部</button>
+      </div>
+      <p class="note" style="margin-top:8px">局域网地址需把 Omnix 加入代理绕过名单</p>
+    </div>
   </section>
 
   <!-- 应用备份 -->
@@ -218,7 +310,7 @@
       <button class="chip" id="ab-none">清空</button>
       <button class="chip" id="ab-sel" style="pointer-events:none">已选 0</button>
     </div>
-    <div class="list" id="ab-list"><div class="glass card"><div class="empty">读取中…</div></div></div>
+    <div class="list" id="ab-list"><div class="glass skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div></div>
     <button class="btn wide" id="ab-export" style="margin:10px 0 0">导出所选安装包</button>
   </section>
 
@@ -363,7 +455,7 @@
 
     <h2 class="sec">翻译</h2>
     <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内直连腾讯交互翻译，国外走 Google</span></div></div>
+      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内走必应翻译，国外走 Google（受限时自动回退 MyMemory）</span></div></div>
       <div class="seg" id="seg-tr">
         <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
       </div>
@@ -377,6 +469,7 @@
       <div class="link-row"><span>作者</span><b>连灿</b></div>
       <button class="link-row" id="btn-perms"><span>权限管理</span><em>›</em></button>
       <button class="link-row" id="btn-support"><span>打赏与交流群</span><em>›</em></button>
+      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
       <button class="link-row" id="gh-link"><span>GitHub 项目</span><em>›</em></button>
       <button class="link-row" id="btn-terms"><span>用户协议</span><em>›</em></button>
       <button class="link-row" id="btn-legal"><span>侵权与免责说明</span><em>›</em></button>
