@@ -665,11 +665,24 @@ footer a:hover { color: var(--acc1); }
 }
 
 @media (max-width: 720px) {
+  :root { --nav-h: 106px; }
   .hero { padding: 40px 0 20px; }
   section.block { padding: 42px 0; }
   .grid-3, .grid-2, .adv { grid-template-columns: 1fr; }
   .dl-card { grid-template-columns: 1fr; }
-  .nav-links { display: none; }
+
+  /* 手机上导航改成第二行横向滚动，保证每个区块都能直达 */
+  .nav { height: auto; }
+  .nav-in { flex-wrap: wrap; padding: 10px 16px 8px; row-gap: 0; }
+  .nav-links {
+    order: 3;
+    width: 100%;
+    margin: 6px 0 0;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nav-links a { padding: 6px 10px; font-size: 13px; }
+
   .phone { width: 228px; }
   .shots { gap: 12px; }
   .compare th, .compare td { padding: 11px 12px; font-size: 12.6px; }
