@@ -15,7 +15,7 @@
 
 </div>
 
-<img src="docs/assets/shots/01-home.png" width="24%" align="top" alt="首页"> <img src="docs/assets/shots/02-repo.png" width="24%" align="top" alt="模块仓库"> <img src="docs/assets/shots/03-installed.png" width="24%" align="top" alt="已装模块"> <img src="docs/assets/shots/04-freeze.png" width="24%" align="top" alt="应用冻结">
+<img src="docs/assets/shots/01-home.webp" width="24%" align="top" alt="首页"> <img src="docs/assets/shots/02-repo.webp" width="24%" align="top" alt="模块仓库"> <img src="docs/assets/shots/03-installed.webp" width="24%" align="top" alt="已装模块"> <img src="docs/assets/shots/04-freeze.webp" width="24%" align="top" alt="应用冻结">
 
 ---
 
@@ -68,7 +68,7 @@
 
 <div align="center">
 
-<img src="docs/assets/shots/05-partition.png" width="24%" alt="镜像分区"> <img src="docs/assets/shots/06-spoof.png" width="24%" alt="机型伪装"> <img src="docs/assets/shots/07-adapt.png" width="24%" alt="适配策略"> <img src="docs/assets/shots/08-install-log.png" width="24%" alt="刷入日志">
+<img src="docs/assets/shots/05-partition.webp" width="24%" alt="镜像分区"> <img src="docs/assets/shots/06-spoof.webp" width="24%" alt="机型伪装"> <img src="docs/assets/shots/07-adapt.webp" width="24%" alt="适配策略"> <img src="docs/assets/shots/08-install-log.webp" width="24%" alt="刷入日志">
 
 <sub>由应用真实界面渲染，数据取自真机（Redmi K100 Pro Max / HyperOS 4.0.9.0 / KernelSU）</sub>
 
