@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Omnix · 奥米 — Android 模块仓库与 Root 工具箱</title>
+<meta name="description" content="Omnix（奥米）是一个跑在手机本地的 Android 模块仓库与 Root 工具箱：聚合 KernelSU / LSPosed 模块索引、管理已装模块、冻结应用、读写分区、机型伪装，全部在一个 9 MB 的 App 里完成。">
+<meta name="theme-color" content="#0c6e8c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Omnix · 奥米 — Android 模块仓库与 Root 工具箱">
+<meta property="og:description" content="聚合模块索引、管理已装模块、冻结应用、读写分区、机型伪装。9 MB，开源，无广告，不采集数据。">
+<meta property="og:image" content="assets/shots/01-home.png">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+
+<!-- ============================ 导航 ============================ -->
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top">
+      <img src="assets/logo.png" alt="Omnix">
+      <span>Omnix <b>奥米</b></span>
+    </a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#features">功能</a>
+      <a href="#screens">界面</a>
+      <a href="#advantage">优势</a>
+      <a href="#changelog">更新日志</a>
+      <a href="#download">下载</a>
+      <a href="#guide">使用说明</a>
+      <a href="#opensource">开源</a>
+    </nav>
+    <div class="nav-act">
+      <button class="icon-btn" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">◐</button>
+      <a class="btn btn-primary btn-sm" href="#download">下载 APK</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============================ Hero ============================ -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <span class="badge"><i></i>v2.4.9 · Android 8.0+ · 完全开源</span>
+          <h1>把模块仓库和<br><em>整个玩机工具箱</em><br>装进一个 App</h1>
+          <p class="lead">
+            找模块要开浏览器、装模块要开管理器、冻应用又是一套工具、导安装包还得再找一个 App。
+            Omnix 把这条链路收进一个 9 MB 的应用里——模块检索、下载刷入、应用冻结、分区读写、
+            机型伪装，一屏完成。
+          </p>
+          <div class="hero-acts">
+            <a class="btn btn-primary" href="https://github.com/yunyu614/omnix/releases/latest">
+              下载最新版
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/yunyu614/omnix">查看源码</a>
+          </div>
+          <div class="hero-meta">
+            <span class="chip">版本 <b>2.4.9</b></span>
+            <span class="chip">包名 <b>com.dsh.modrepo</b></span>
+            <span class="chip">体积 <b>约 9 MB</b></span>
+            <span class="chip">协议 <b>MIT</b></span>
+          </div>
+        </div>
+
+        <div class="phone-stage">
+          <div class="glow"></div>
+          <div class="phone">
+            <img src="assets/shots/01-home.png" alt="Omnix 首页界面" width="800" height="1738">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 功能 ============================ -->
+  <section class="block" id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Features</div>
+        <h2>把分散在四五个 App 里的活，收进一处</h2>
+        <p>下面列出的每一项都是当前版本已经实现的功能，没有占位、没有「即将推出」。</p>
+      </div>
+
+      <div class="grid grid-3" style="margin-bottom:16px">
+        <div class="card">
+          <div class="ico">📚</div>
+          <h3>模块仓库聚合</h3>
+          <p>同时读取 KernelSU 官方、KernelSU-Next、Magisk Alt Repo 三个源，自动合并去重；LSPosed 官方源分页加载，滑到底自动续拉。</p>
+          <ul>
+            <li>来源筛选，带数量角标</li>
+            <li>热门 / 最新排序，搜索防抖</li>
+            <li>收藏与来源屏蔽</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">📦</div>
+          <h3>已装模块管理</h3>
+          <p>Root 模块与 Xposed 模块分列显示，单个开关、批量开关、执行 action、卸载都在一处。</p>
+          <ul>
+            <li>识别 Magisk / KernelSU / SukiSU / APatch 等后端</li>
+            <li>「可更新」自动比对仓库版本并置顶</li>
+            <li>待生效状态同时识别 remove 与 modules_update</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">📥</div>
+          <h3>下载与刷入</h3>
+          <p>从仓库直链下载带实时进度与历史记录，也可从文件管理器选本地 zip 直接刷。</p>
+          <ul>
+            <li>安装日志实时滚动</li>
+            <li>音量键选择（音量 +/− 按钮或实体键）</li>
+            <li>随时取消安装</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="card">
+          <div class="ico">🧊</div>
+          <h3>应用冻结</h3>
+          <p>三级策略：<code>pm</code> → <code>cmd package</code> → SELinux 窗口，按机型自动选路，批量只开一次窗口。</p>
+          <ul>
+            <li>长按多选，批量冻结 / 启用</li>
+            <li>被拦截时给出本机可用的替代工具</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">💽</div>
+          <h3>镜像分区</h3>
+          <p>按分区表导出镜像，或选 <code>.img</code> 写回指定槽位，A/B 设备会提示当前活动槽。</p>
+          <ul>
+            <li>四道闸：容量校验、刷前自动备份、镜像头校验、刷后校验</li>
+            <li>空镜像 / 全零镜像直接拒绝</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">🎭</div>
+          <h3>机型伪装</h3>
+          <p>通过 <code>resetprop</code> 写入系统属性，首次修改前自动备份原值，可一键还原。</p>
+          <ul>
+            <li>内置本机机型与 Pixel / 小米 / ROG / 一加 预设</li>
+            <li>写入后按实际值逐项回读校验</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">🧬</div>
+          <h3>字库备份</h3>
+          <p>把 <code>persist</code> / <code>modemst</code> / <code>fsg</code> / <code>nvdata</code> 等关键分区逐块导出，出事可对照恢复。</p>
+        </div>
+        <div class="card">
+          <div class="ico">📤</div>
+          <h3>应用备份</h3>
+          <p>把已装应用（含系统应用与 split APK）导出成安装包，按 <code>应用名-包名-版本</code> 建目录。</p>
+        </div>
+        <div class="card">
+          <div class="ico">🌐</div>
+          <h3>简介翻译</h3>
+          <p>英文简介自动翻成中文：预览页打开即显示，列表滑到可见才翻，并发 2 条、本地缓存、中文跳过。</p>
+          <ul>
+            <li>国内必应 → Google → MyMemory 三级回退</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 界面 ============================ -->
+  <section class="block alt" id="screens">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Screenshots</div>
+        <h2>界面一览</h2>
+        <p>以下图片由应用真实界面渲染，数据取自真机（Redmi K100 Pro Max / HyperOS 4.0.9.0 / KernelSU）。点击可放大。</p>
+      </div>
+
+      <div class="shots" id="shotGrid">
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/01-home.png" alt="首页：Root 环境与设备概览" loading="lazy">
+          <figcaption class="cap"><b>首页</b><span>Root 环境 · 能力体检</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/02-repo.png" alt="模块仓库：来源筛选与收藏" loading="lazy">
+          <figcaption class="cap"><b>模块仓库</b><span>来源筛选 · 收藏</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/03-installed.png" alt="已安装模块管理" loading="lazy">
+          <figcaption class="cap"><b>已装模块</b><span>开关 · 动作 · 卸载</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/04-freeze.png" alt="应用冻结" loading="lazy">
+          <figcaption class="cap"><b>应用冻结</b><span>三级策略 · 批量</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/05-partition.png" alt="镜像分区导出与刷入" loading="lazy">
+          <figcaption class="cap"><b>镜像分区</b><span>A/B 槽 · 四道闸</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/06-spoof.png" alt="机型伪装" loading="lazy">
+          <figcaption class="cap"><b>机型伪装</b><span>预设 · 可还原</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/07-adapt.png" alt="机型与管理器适配" loading="lazy">
+          <figcaption class="cap"><b>适配策略</b><span>按机型自动选路</span></figcaption>
+        </figure>
+        <figure class="shot" style="margin:0">
+          <img src="assets/shots/08-install-log.png" alt="刷入时的实时日志与音量键" loading="lazy">
+          <figcaption class="cap"><b>刷入日志</b><span>音量键 · 可取消</span></figcaption>
+        </figure>
+      </div>
+
+      <p class="hint">
+        <span>ℹ️</span>
+        <span>说明：以上为应用内界面在移动视口下的渲染图，界面代码与 App 内完全一致；演示数据取自真机。真机截图的观感会因系统字体缩放略有差异。</span>
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================ 优势 ============================ -->
+  <section class="block" id="advantage">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Why Omnix</div>
+        <h2>为什么不是又一个模块管理器</h2>
+        <p>市面上不缺「能装模块」的工具。Omnix 的取舍是：把国产 ROM 的真实限制当成一等公民来解。</p>
+      </div>
+
+      <div class="adv" style="margin-bottom:34px">
+        <div class="adv-item">
+          <div class="num">01</div>
+          <div>
+            <h4>为被拦截的 ROM 而生</h4>
+            <p>HyperOS、ColorOS、OriginOS、MagicOS 上 root 域调 <code>pm</code> 会被 SELinux 挡住。Omnix 自动降级到 <code>cmd package</code>，再不行才开一次 SELinux 窗口，做完立刻恢复。批量冻结只开一次窗口。</p>
+          </div>
+        </div>
+        <div class="adv-item">
+          <div class="num">02</div>
+          <div>
+            <h4>策略层，不是 if-else 堆</h4>
+            <p>「厂商 × 管理器」组合决定本机该走哪条通道：HyperOS 直接进窗口、三星带 <code>--user 0</code>、华为判定为系统禁止。设置页还能手动覆盖自动判断。</p>
+          </div>
+        </div>
+        <div class="adv-item">
+          <div class="num">03</div>
+          <div>
+            <h4>高危操作有四道闸</h4>
+            <p>写分区前校验镜像非空、不超容量，自动备份原分区，写完做全量或抽样 sha256 比对。任何一步失败立刻停止。</p>
+          </div>
+        </div>
+        <div class="adv-item">
+          <div class="num">04</div>
+          <div>
+            <h4>不联网也能用</h4>
+            <p>不申请账号、不上传设备信息。模块索引与下载走公开仓库，其余全部在本机完成；内置 LSPosed 包，断网也能刷。</p>
+          </div>
+        </div>
+      </div>
+
+      <table class="compare">
+        <thead>
+          <tr><th>能力</th><th>Omnix</th><th>管理器 App</th><th>零散工具</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>多源模块索引聚合</td><td class="yes">4 源合并</td><td class="no">单源</td><td class="no">浏览器手翻</td></tr>
+          <tr><td>国产 ROM 冻结适配</td><td class="yes">三级自动降级</td><td class="no">—</td><td class="no">看工具支持</td></tr>
+          <tr><td>刷模块时音量键交互</td><td class="yes">日志 + 音量键 + 取消</td><td class="no">部分支持</td><td class="no">—</td></tr>
+          <tr><td>分区刷写校验</td><td class="yes">四道闸</td><td class="no">—</td><td class="no">命令行自控</td></tr>
+          <tr><td>已装模块更新检测</td><td class="yes">自动比对并置顶</td><td class="no">部分</td><td class="no">—</td></tr>
+          <tr><td>开源 / 无遥测</td><td class="yes">MIT</td><td class="no">视项目</td><td class="no">视项目</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================ 更新日志 ============================ -->
+  <section class="block alt" id="changelog">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Changelog</div>
+        <h2>更新日志</h2>
+        <p>只记录已经发布的版本。完整的提交历史见 <a href="https://github.com/yunyu614/omnix/commits/main">GitHub Commits</a>。</p>
+      </div>
+
+      <div class="timeline">
+        <div class="tl-item latest">
+          <div class="tl-head">
+            <b>v2.4.9</b><span class="tl-tag">最新</span><time>2026-12-08</time>
+          </div>
+          <ul>
+            <li>修复模块页按来源筛选后列表为空（旧缓存缺来源键）</li>
+            <li>修正版本号与构建号</li>
+          </ul>
+        </div>
+
+        <div class="tl-item">
+          <div class="tl-head"><b>v2.4.8</b><time>2026-12-08</time></div>
+          <ul>
+            <li>原生层重构：<code>Shell</code> / <code>Root</code> / <code>Modules</code> / <code>Rom</code> / <code>Adapt</code> 分层，<code>MainActivity</code> 只留窗口与选择器</li>
+            <li>新增「本地刷入」：文件管理器选 zip 直接刷，实时日志、音量键选择、可取消</li>
+            <li>新增 <code>Adapt</code> 适配策略层，厂商 × 管理器组合决定冻结通道与模块命令，可手动覆盖</li>
+            <li>模块页新增收藏 / 已安装 / 已屏蔽视图；已装模块有更新时顶部置顶提示</li>
+            <li>模块简介自动翻译：预览页打开即显示，列表滑到可见才翻</li>
+            <li>机型伪装修复读取不到属性值的问题，预设加入本机机型</li>
+            <li>移除数据备份功能（应用数据打包、短信通话、WebDAV、定时备份）</li>
+          </ul>
+        </div>
+
+        <div class="tl-item">
+          <div class="tl-head"><b>v2.1.0</b><time>2026-11-22</time></div>
+          <ul>
+            <li>模块仓库支持 KernelSU-Next / Alt Repo 双源</li>
+            <li>LSPosed 分页加载与无限滚动</li>
+            <li>应用冻结三级策略（含 SELinux 窗口）</li>
+            <li>机型伪装、刷入 LSPosed 事件接线修复</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 下载 ============================ -->
+  <section class="block" id="download">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Download</div>
+        <h2>下载安装</h2>
+        <p>安装包统一发布在 GitHub Releases，页面上的版本号与校验值以 Release 页为准。</p>
+      </div>
+
+      <div class="dl-card">
+        <div>
+          <h3>Omnix v2.4.9</h3>
+          <p>Android 8.0（API 21）及以上 · 约 9 MB · 需要 Root 才能使用部分功能</p>
+          <div class="dl-meta" style="margin-bottom:14px">
+            <span class="chip">arm64-v8a</span>
+            <span class="chip">minSdk 21</span>
+            <span class="chip">MIT</span>
+          </div>
+          <p class="hash" id="hashLine">SHA-256：请以 Release 页附带的校验值为准</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <a class="btn btn-primary" href="https://github.com/yunyu614/omnix/releases/latest">前往 Releases 下载</a>
+          <a class="btn btn-ghost" href="https://github.com/yunyu614/omnix/releases">全部版本</a>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-top:16px">
+        <div class="card">
+          <h3>从源码构建</h3>
+          <p>需要 JDK 8+ 与 Android SDK Build Tools（<code>aapt</code>、<code>d8</code>、<code>apksigner</code>、<code>zipalign</code>）。</p>
+          <pre><code>git clone https://github.com/yunyu614/omnix.git
+cd omnix
+export ANDROID_JAR=/path/to/android.jar
+export D8_JAR=/path/to/r8.jar
+./build.sh
+# 产物：out/Omnix.apk</code></pre>
+        </div>
+        <div class="card">
+          <h3>安装前请注意</h3>
+          <ul>
+            <li>刷模块、写分区、冻结应用均属高危操作，请先备份</li>
+            <li>不同签名无法覆盖安装，切换构建来源时先卸载旧版</li>
+            <li>首次启动需要授予 Root 权限，否则只能浏览仓库</li>
+            <li>本应用不采集、不上传任何设备信息</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 使用说明 ============================ -->
+  <section class="block alt" id="guide">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Guide</div>
+        <h2>使用说明</h2>
+        <p>从零到装上第一个模块，四步。</p>
+      </div>
+
+      <div class="steps">
+        <div class="step-item">
+          <div class="n">1</div>
+          <div>
+            <h4>安装并授予 Root</h4>
+            <p>安装 APK 后打开，首次会请求 Root 授权。没授权时仓库可以浏览，但装模块、冻结、分区等操作不可用——首页的「能力体检」会直接显示哪些可用。</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="n">2</div>
+          <div>
+            <h4>在「模块」里找东西</h4>
+            <p>三个 KernelSU 源自动合并，LSPosed 单独一个标签页。用顶部搜索框找名字，或用来源渠道筛选。☆ 收藏、⊘ 屏蔽不想看到的来源。</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="n">3</div>
+          <div>
+            <h4>下载并刷入</h4>
+            <p>点卡片右侧的下载按钮，下完会问是否立即刷入。若模块安装脚本需要选择（比如音量上/下选版本），底部的日志面板会显示提示——点「音量 +/−」按钮或直接按手机音量键都行，随时可以取消。</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="n">4</div>
+          <div>
+            <h4>在「已安装模块」里管理</h4>
+            <p>Root 模块和 Xposed 模块分列。可以单个开关、批量开关、跑 action.sh、卸载。有更新时列表顶部会提示，点进去看是哪几个。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin:40px 0 14px;font-size:17px">常见问题</h3>
+      <div class="faq">
+        <details open>
+          <summary>为什么模块数量和网页上看到的不一样？</summary>
+          <p>LSPosed 是分页接口，首屏先加载一部分，滑到底自动续拉；KernelSU 三个源合并去重后总数会少于各源相加。</p>
+        </details>
+        <details>
+          <summary>冻结应用提示失败怎么办？</summary>
+          <p>先看错误码：<code>ROM_BLOCKED</code> 表示系统层面禁止，可以改用 NoActive、冰箱这类工具；<code>NO_ROOT</code> 是没拿到授权；<code>TIMEOUT</code> 可以直接重试。也可以在「设置 → 冻结方式」里手动指定通道。</p>
+        </details>
+        <details>
+          <summary>刷入后需要重启吗？</summary>
+          <p>大多数模块需要重启才生效。模块列表里标「待生效」的表示已经装好但还没重启。</p>
+        </details>
+        <details>
+          <summary>写分区安全吗？</summary>
+          <p>写之前会校验镜像非空、不超容量，并自动备份原分区；写完做全量或抽样 sha256 比对。但写分区本身仍是高危操作，请确认镜像与目标分区匹配。</p>
+        </details>
+        <details>
+          <summary>会收集我的数据吗？</summary>
+          <p>不会。应用不申请账号、不上传设备信息，网络只用于拉取模块索引和下载模块。诊断报告也是你自己导出、自己决定发给谁。</p>
+        </details>
+        <details>
+          <summary>支持哪些管理器？</summary>
+          <p>Magisk、Magisk Alpha、Kitsune Mask、KernelSU、KernelSU-Next、SukiSU Ultra、ReSukiSU、MKSU、APatch 等，自动探测可执行文件与版本，装/卸/开关按后端选命令。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 开源 ============================ -->
+  <section class="block" id="opensource">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Open Source</div>
+        <h2>开源信息</h2>
+        <p>项目以 MIT 协议开源，欢迎提 Issue 与 PR。</p>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="card">
+          <div class="ico">⭐</div>
+          <h3>仓库地址</h3>
+          <p><a href="https://github.com/yunyu614/omnix">github.com/yunyu614/omnix</a></p>
+          <ul>
+            <li>主分支：<code>main</code></li>
+            <li>官网：<code>docs/</code>（GitHub Pages）</li>
+            <li>源码：<code>app/src</code> + <code>app/assets/www</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">📄</div>
+          <h3>许可证</h3>
+          <p>MIT License。可自由使用、修改、分发，请保留版权声明。</p>
+          <ul>
+            <li>内置 LSPosed 模块包遵循 GPL-3.0</li>
+            <li>详见仓库 <a href="https://github.com/yunyu614/omnix/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a></li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="ico">🤝</div>
+          <h3>参与贡献</h3>
+          <p>发现问题请开 Issue，附上系统版本、Root 后端与复现步骤；首页「导出诊断报告」可以直接生成环境信息。</p>
+          <ul>
+            <li>新机型适配：提供 <code>getprop</code> 与分区表</li>
+            <li>PR 请保持单一主题，便于 review</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>免责声明</h3>
+        <p style="margin-bottom:8px">
+          本应用是本地工具，不生产、不托管、不修改任何模块文件，模块内容由第三方作者负责。
+          <b>刷入模块、写分区、冻结应用、伪装属性均属高危操作</b>，可能导致系统异常、数据丢失或设备无法开机。
+          请在理解后果的前提下使用，并提前备份。因使用本应用造成的任何直接或间接损失，由使用者自行承担。
+        </p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================ 页脚 ============================ -->
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="#top" style="margin-bottom:12px">
+          <img src="assets/logo.png" alt="Omnix">
+          <span>Omnix <b>奥米</b></span>
+        </a>
+        <p style="font-size:13.2px;color:var(--sub);margin:0;max-width:22em">
+          Android 模块仓库与 Root 工具箱。聚合索引、管理模块、冻结应用、读写分区，全部在本机完成。
+        </p>
+      </div>
+      <div>
+        <h5>产品</h5>
+        <ul>
+          <li><a href="#features">功能介绍</a></li>
+          <li><a href="#screens">界面展示</a></li>
+          <li><a href="#changelog">更新日志</a></li>
+          <li><a href="#download">下载</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>文档</h5>
+        <ul>
+          <li><a href="#guide">使用说明</a></li>
+          <li><a href="#guide">常见问题</a></li>
+          <li><a href="https://github.com/yunyu614/omnix/blob/main/THIRD_PARTY_NOTICES.md">第三方组件</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>链接</h5>
+        <ul>
+          <li><a href="https://github.com/yunyu614/omnix">GitHub</a></li>
+          <li><a href="https://github.com/yunyu614/omnix/releases">Releases</a></li>
+          <li><a href="https://github.com/yunyu614/omnix/issues">反馈问题</a></li>
+          <li><a href="https://qm.qq.com/q/moshovKCSk">QQ 群</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-note">
+      <span>© 2026 Omnix · 以 MIT 协议开源</span>
+      <span>本站由 GitHub Pages 托管 · 不收集访问者信息</span>
+    </div>
+  </div>
+</footer>
+
+<!-- 灯箱 -->
+<div class="lightbox" id="lightbox">
+  <button class="close" id="lbClose" aria-label="关闭">✕</button>
+  <img id="lbImg" alt="界面大图">
+</div>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>

@@ -650,3 +650,53 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .k-row.two .lbl{flex:none}
 #health-card .set-row{align-items:center}
 #health-card .set-row .btn{flex:none}
+
+/* 来源筛选 chip 上的数量角标 */
+.chips .chip em{font-style:normal;opacity:.55;margin-left:5px;font-size:11px;font-weight:500}
+.chips .chip.on em{opacity:.75}
+
+/* 列表里译过的简介：右下角一个「译」角标，和原文区分 */
+.mod .ds.tr::after{content:"译";display:inline-block;margin-left:5px;padding:0 3px;
+  font-size:9.5px;line-height:13px;border:1px solid currentColor;border-radius:4px;
+  opacity:.45;vertical-align:1px}
+
+/* ================= 安装日志面板 ================= */
+#ilog{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;
+  background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#ilog.hidden{display:none}
+.ilog-card{width:100%;max-height:76vh;display:flex;flex-direction:column;
+  background:var(--glass);border:1px solid var(--line);border-bottom:0;
+  border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.ilog-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ilog-head b{font-size:14px}
+.ilog-head button{background:none;border:0;color:var(--mut);font-size:16px;padding:4px 8px}
+#ilog-body{flex:1;overflow:auto;margin:0 0 10px;padding:10px;border-radius:12px;
+  background:rgba(0,0,0,.30);color:#d8e6ef;font-family:ui-monospace,Menlo,monospace;
+  font-size:11.5px;line-height:1.6;white-space:pre-wrap;word-break:break-all;min-height:110px}
+.ilog-acts{display:flex;gap:8px;flex-wrap:wrap}
+.ilog-acts .btn{flex:1;min-width:92px}
+#ilog-hint{margin:8px 0 0;font-size:11px;color:var(--mut)}
+
+/* ================= 更新置顶卡 ================= */
+#upd-box{margin:0 4px 10px}
+#upd-box:empty{display:none}
+.upd-card{border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:10px;
+  background:linear-gradient(135deg,rgba(var(--acc1-rgb,12,110,140),.16),rgba(var(--acc2-rgb,29,143,166),.10));
+  border:1px solid var(--line)}
+.upd-ico{font-size:17px;flex:none}
+.upd-b{flex:1;min-width:0}
+.upd-t{font-weight:700;font-size:13px}
+.upd-s{font-size:11.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd-a{flex:none;display:flex;gap:6px}
+
+/* ================= 收藏 / 屏蔽 ================= */
+.mod .fav{color:#e0a800}
+.mod-acts{display:flex;gap:4px;align-items:center;flex:none}
+.mod-tiny{background:none;border:0;font-size:13px;padding:6px 5px;color:var(--mut);line-height:1}
+.mod-tiny.on{color:#e0a800}
+
+/* 适配项列表 */
+.quirk-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.quirk{display:flex;gap:7px;font-size:12px;line-height:1.55;color:var(--sub)}
+.quirk::before{content:"·";color:var(--acc1);font-weight:700;flex:none}

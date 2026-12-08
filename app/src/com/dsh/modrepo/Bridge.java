@@ -1,0 +1,785 @@
+package com.dsh.modrepo;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.webkit.JavascriptInterface;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * JS ↔ 原生 的唯一入口。
+ *
+ * 每个方法都只做三件事：参数校验、切线程、把结果按事件推回前端。
+ * 事件名与 {@link #CONTRACT} 一一对应，前端启动时自检，漏接会在 logcat 里报 CONTRACT-MISS。
+ */
+final class Bridge {
+
+    /** 系统信息类事件（sys 事件里的 id） */
+    static final String[] SYS_IDS = {
+        "detail", "apps", "battery", "parts", "modules", "slot", "fontest", "lspbundle",
+        "spoofprops", "versions"
+    };
+
+    /** 主动推送的事件通道 */
+    static final String[] CHANNELS = {
+        "env", "http", "dl", "dlp", "sys", "installed", "frozen",
+        "opdone", "batchdone", "toast", "config",
+        "ilog", "idone"        // 刷模块时的实时输出与结束
+    };
+
+    private static final String DL_DIR = "/storage/emulated/0/Download/ModRepo";
+    private static final int BODY_CAP = 32;
+
+    private final MainActivity host;
+    private final Context ctx;
+    /** 请求体暂存：正文不进 JS 字符串，前端用 body(id) 同步取，避免超长串 */
+    private final Map<String, String> bodies = new LinkedHashMap<String, String>(8, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, String> e) {
+            return size() > BODY_CAP;
+        }
+    };
+
+    Bridge(MainActivity host) {
+        this.host = host;
+        this.ctx = host.getApplicationContext();
+    }
+
+    /* ================= 基础 ================= */
+
+    @JavascriptInterface public void env() {
+        host.bg(new Runnable() { public void run() { host.emit("env", Env.snapshot(host)); } });
+    }
+
+    @JavascriptInterface public String contract() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("sys", new JSONArray(java.util.Arrays.asList(SYS_IDS)));
+            o.put("channels", new JSONArray(java.util.Arrays.asList(CHANNELS)));
+            return o.toString();
+        } catch (Exception e) { return "{}"; }
+    }
+
+    @JavascriptInterface public void cfgSet(String k, String v) { Cfg.set(ctx, k, v); }
+
+    @JavascriptInterface public String cfgGet(String k, String d) { return Cfg.get(ctx, k, d); }
+
+    @JavascriptInterface public String version() {
+        try { return host.getPackageManager().getPackageInfo(host.getPackageName(), 0).versionName; }
+        catch (Exception e) { return ""; }
+    }
+
+    @JavascriptInterface public String systemDark() {
+        try {
+            int ui = android.content.res.Resources.getSystem().getConfiguration().uiMode;
+            return (ui & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "1" : "0";
+        } catch (Exception e) { return "0"; }
+    }
+
+    @JavascriptInterface public void log(String m) { android.util.Log.i("Omnix", String.valueOf(m)); }
+
+    @JavascriptInterface public void toast(String m) { host.emit("toast", m); }
+
+    @JavascriptInterface public void copyText(final String t) {
+        host.ui(new Runnable() { public void run() {
+            try {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Omnix", t));
+            } catch (Exception ignored) {}
+        }});
+    }
+
+    @JavascriptInterface public void openUrl(final String url) {
+        if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return;
+        host.ui(new Runnable() { public void run() {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                host.startActivity(i);
+            } catch (Exception ignored) {}
+        }});
+    }
+
+    @JavascriptInterface public void openManager() {
+        host.ui(new Runnable() { public void run() {
+            String[] pkgs = { "me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.ultra",
+                    "com.sukisu.sukisu", "com.resukisu.resukisu", "com.zhuo.mksu",
+                    "com.topjohnwu.magisk", "io.github.vvb2060.magisk", "io.github.huskydg.magisk",
+                    "me.bmax.apatch", "com.blink.apatch", "org.lsposed.manager" };
+            for (String p : pkgs) {
+                try {
+                    Intent i = host.getPackageManager().getLaunchIntentForPackage(p);
+                    if (i != null) {
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        host.startActivity(i);
+                        return;
+                    }
+                } catch (Exception ignored) {}
+            }
+            host.emit("toast", "未找到已安装的管理器");
+        }});
+    }
+
+    @JavascriptInterface public void setDepth(int d) { host.depth = d; }
+
+    @JavascriptInterface public void finishApp() { host.ui(new Runnable() { public void run() { host.finish(); } }); }
+
+    @JavascriptInterface public void bars(String bgHex, boolean darkIcons) { host.applyBars(bgHex, darkIcons); }
+
+    @JavascriptInterface public void setIcon(String theme) { host.applyIcon(theme); }
+
+    /* ================= 网络 ================= */
+
+    @JavascriptInterface public void fetch(final String id, final String url) {
+        host.bg(new Runnable() { public void run() {
+            String r = Net.get(url);
+            int sep = r.indexOf('\u0001');
+            String code = sep > 0 ? r.substring(0, sep) : "0";
+            String body = sep > 0 ? r.substring(sep + 1) : r;
+            synchronized (bodies) { bodies.put(id, body); }
+            emitHttp(id, code, body);
+        }});
+    }
+
+    @JavascriptInterface public void post(final String id, final String url, final String payload, final String ctype) {
+        host.bg(new Runnable() { public void run() {
+            String r = Net.post(url, payload, ctype);
+            int sep = r.indexOf('\u0001');
+            String code = sep > 0 ? r.substring(0, sep) : "0";
+            String body = sep > 0 ? r.substring(sep + 1) : r;
+            synchronized (bodies) { bodies.put(id, body); }
+            emitHttp(id, code, body);
+        }});
+    }
+
+    private void emitHttp(String id, String code, String body) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", id);
+            o.put("code", Integer.parseInt(code.trim()));
+            o.put("len", body.length());
+            host.emit("http", o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * 解析仓库最新发布（原生侧走网页跳转 + expanded_assets，不消耗 GitHub API 配额）。
+     * 结果按 http 事件的形状回推，前端复用同一套 Promise 逻辑。
+     */
+    @JavascriptInterface public void release(final String id, final String repo) {
+        host.bg(new Runnable() { public void run() {
+            Net.Release r = Net.latestRelease(repo);
+            try {
+                JSONObject o = new JSONObject();
+                o.put("tag", r.tag);
+                o.put("version", r.version);
+                o.put("url", r.url);
+                o.put("file", r.file);
+                o.put("size", r.size);
+                String json = o.toString();
+                synchronized (bodies) { bodies.put(id, json); }
+                emitHttp(id, r.url.isEmpty() ? "404" : "200", json);
+            } catch (Exception e) {
+                emitHttp(id, "500", "{}");
+            }
+        }});
+    }
+
+    @JavascriptInterface public String body(String id) {
+        synchronized (bodies) {
+            String b = bodies.remove(id);
+            return b == null ? "" : b;
+        }
+    }
+
+    /** 下载到 Download/ModRepo/name，进度推 dlp */
+    @JavascriptInterface public void fetchFile(final String id, final String url, final String name) {
+        if (name == null || name.contains("/") || name.contains("..")) {
+            emitDl(id, false, "文件名非法", "", 0);
+            return;
+        }
+        host.bg(new Runnable() { public void run() {
+            File dir = new File(DL_DIR);
+            dir.mkdirs();
+            final File dest = new File(dir, name);
+            String r = Net.download(url, dest, new Net.Progress() {
+                public void on(long done, long total) {
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("id", id);
+                        o.put("done", done);
+                        o.put("total", total);
+                        host.emit("dlp", o.toString());
+                    } catch (Exception ignored) {}
+                }
+            });
+            if (r.startsWith("ok")) {
+                String[] p = r.split("\u0001");
+                emitDl(id, true, "", p.length > 1 ? p[1] : dest.getAbsolutePath(),
+                        p.length > 2 ? parseLong(p[2]) : dest.length());
+            } else {
+                String[] p = r.split("\u0001");
+                emitDl(id, false, p.length > 1 ? p[1] : "下载失败", "", 0);
+            }
+        }});
+    }
+
+    private void emitDl(String id, boolean ok, String err, String path, long size) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", id);
+            o.put("ok", ok);
+            if (ok) { o.put("path", path); o.put("size", size); }
+            else o.put("err", err);
+            host.emit("dl", o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    private static long parseLong(String s) {
+        try { return Long.parseLong(s.trim()); } catch (Exception e) { return 0; }
+    }
+
+    /* ================= 本地文件 / 应用 ================= */
+
+    @JavascriptInterface public String installed() {
+        JSONObject o = new JSONObject();
+        String[] pkgs = { "com.topjohnwu.magisk", "io.github.vvb2060.magisk", "me.weishu.kernelsu",
+                "com.rifsxd.ksunext", "com.sukisu.ultra", "com.blink.apatch", "org.lsposed.manager",
+                "moe.shizuku.privileged.api", "com.termux", "bin.mt.plus", "com.byyoung.setting",
+                "com.omarea.vtools" };
+        for (String p : pkgs) {
+            try { o.put(p, host.getPackageManager().getPackageInfo(p, 0).versionName); }
+            catch (Exception ignored) {}
+        }
+        return o.toString();
+    }
+
+    @JavascriptInterface public String localFiles() {
+        JSONArray arr = new JSONArray();
+        File[] fs = new File(DL_DIR).listFiles();
+        if (fs != null) for (File f : fs) {
+            if (!f.isFile()) continue;
+            String n = f.getName().toLowerCase();
+            if (!n.endsWith(".apk") && !n.endsWith(".zip")) continue;
+            try {
+                arr.put(new JSONObject().put("name", f.getName())
+                        .put("size", f.length()).put("mtime", f.lastModified()));
+            } catch (Exception ignored) {}
+        }
+        return arr.toString();
+    }
+
+    @JavascriptInterface public String pkgVer(String pkg) {
+        try { return host.getPackageManager().getPackageInfo(pkg, 0).versionName; }
+        catch (Exception e) { return ""; }
+    }
+
+    @JavascriptInterface public String pkgIcons(String csv) {
+        return SysInfo.icons(host, csv == null ? "" : csv);
+    }
+
+    @JavascriptInterface public boolean exists(String path) {
+        try { return new File(path).exists(); } catch (Exception e) { return false; }
+    }
+
+    @JavascriptInterface public long fileSize(String path) {
+        try { return new File(path).length(); } catch (Exception e) { return 0; }
+    }
+
+    @JavascriptInterface public boolean deletePath(String path) {
+        return delete(new File(path == null ? "" : path));
+    }
+
+    private boolean delete(File f) {
+        try {
+            if (!f.exists()) return true;
+            if (f.isDirectory()) {
+                File[] kids = f.listFiles();
+                if (kids != null) for (File k : kids) delete(k);
+            }
+            return f.delete();
+        } catch (Exception e) { return false; }
+    }
+
+    /* ================= 系统信息 ================= */
+
+    @JavascriptInterface public void detail() {
+        host.bg(new Runnable() { public void run() { pushSys("detail", SysInfo.detail(host)); } });
+    }
+
+    @JavascriptInterface public void apps() {
+        host.bg(new Runnable() { public void run() {
+            pushSys("apps", SysInfo.apps(host, true).toString());
+        }});
+    }
+
+    @JavascriptInterface public void battery() {
+        host.bg(new Runnable() { public void run() { pushSys("battery", SysInfo.battery(host)); } });
+    }
+
+    @JavascriptInterface public void parts() {
+        host.bg(new Runnable() { public void run() { pushSys("parts", SysInfo.partitions().toString()); } });
+    }
+
+    @JavascriptInterface public void slot() {
+        host.bg(new Runnable() { public void run() { pushSys("slot", SysInfo.slotInfo()); } });
+    }
+
+    /** Root 模块 + Xposed 模块合并推送 */
+    /** 已装模块版本表，前端用来跟仓库索引比出「可更新」 */
+    @JavascriptInterface public void installedVersions() {
+        host.bg(new Runnable() { public void run() {
+            pushSys("versions", Modules.installedVersions().toString());
+        }});
+    }
+
+    @JavascriptInterface public void modules() {
+        host.bg(new Runnable() { public void run() {
+            JSONArray all = Modules.rootList();
+            JSONArray xp = Modules.xposedList(host, false);
+            for (int i = 0; i < xp.length(); i++) all.put(xp.optJSONObject(i));
+            pushSys("modules", all.toString());
+            // 顺带刷新版本表，模块页的「可更新」跟着一起更新
+            pushSys("versions", Modules.installedVersions().toString());
+        }});
+    }
+
+    private void pushSys(String id, String data) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", id);
+            o.put("data", data.trim().startsWith("[") ? new JSONArray(data) : new JSONObject(data));
+            host.emit("sys", o.toString());
+        } catch (Exception e) {
+            android.util.Log.w("Omnix", "pushSys " + id + " 失败: " + e.getMessage());
+        }
+    }
+
+    /* ================= 模块操作 ================= */
+
+    @JavascriptInterface public void setModuleEnabled(final String id, final boolean on) {
+        host.bg(new Runnable() { public void run() {
+            String r = Modules.setEnabled(host, id, on);
+            JSONObject o = res(r);
+            put(o, "kind", "toggle");
+            put(o, "id", id);
+            put(o, "enabled", on);
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    @JavascriptInterface public void moduleAction(final String id) {
+        host.bg(new Runnable() { public void run() {
+            String r = Modules.action(host, id);
+            JSONObject o = res(r);
+            put(o, "kind", "action");
+            put(o, "id", id);
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    @JavascriptInterface public void uninstallModule(final String id, final String kind) {
+        host.bg(new Runnable() { public void run() {
+            String r = Modules.uninstall(host, id, kind);
+            JSONObject o = res(r);
+            put(o, "kind", "uninstall");
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    @JavascriptInterface public void batchModules(final String csv, final boolean on) {
+        host.bg(new Runnable() { public void run() {
+            String r = Modules.batch(host, csv, on);
+            JSONObject o = res(r);
+            host.emit("batchdone", o.toString());
+        }});
+    }
+
+    /** 刷模块：实时把安装脚本输出推给前端，支持音量键交互与取消 */
+    @JavascriptInterface public void installZip(final String path) {
+        startInstall(path);
+    }
+
+    /** 从文件管理器选一个 zip 直接刷 */
+    @JavascriptInterface public void pickZip() {
+        host.pickZip();
+    }
+
+    /** 模拟音量键：24 = 音量上，25 = 音量下（安装脚本用 getevent 读） */
+    @JavascriptInterface public void keyEvent(final int code) {
+        if (code != 24 && code != 25) return;
+        host.bg(new Runnable() { public void run() {
+            Shell.su("input keyevent " + code, 8000);
+        }});
+    }
+
+    @JavascriptInterface public void cancelInstall() { Shell.cancelActive(); }
+
+    /** 安装主体：下载完成后和本地选包共用 */
+    void startInstall(final String path) {
+        if (path == null || path.isEmpty()) {
+            emitDone(false, "文件路径为空", "", Res.INVALID);
+            return;
+        }
+        host.bg(new Runnable() { public void run() {
+            final LineBatcher batcher = new LineBatcher();
+            String r;
+            try {
+                r = Modules.install(host, path, new Shell.Sink() {
+                    public void line(String s) { batcher.add(s); }
+                });
+            } finally {
+                batcher.flush();
+            }
+            String[] p = (r == null ? "" : r).split("\u0001", -1);
+            boolean ok = "ok".equals(p[0]);
+            String msg = p.length > 1 ? p[1] : "";
+            String code = p.length > 3 ? p[3] : "";
+
+            // 先结束安装态（关掉日志面板），再刷模块列表
+            emitDone(ok, msg, code, path);
+            try {
+                JSONObject o = new JSONObject();
+                o.put("kind", "zip");
+                o.put("path", path);
+                o.put("backend", Root.label(host));
+                o.put("ok", ok);
+                o.put("msg", msg);
+                host.emit("installed", o.toString());
+            } catch (Exception ignored) {}
+        }});
+    }
+
+    private void emitDone(boolean ok, String msg, String code, String path) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", ok);
+            o.put("msg", msg);
+            o.put("code", code);
+            o.put("path", path);
+            host.emit("idone", o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    /** 把安装输出按 120ms 合并成一条事件，避免几百行日志刷爆 JS */
+    private final class LineBatcher {
+        private final StringBuilder sb = new StringBuilder();
+        private long last = 0;
+
+        synchronized void add(String line) {
+            sb.append(line).append('\n');
+            long now = System.currentTimeMillis();
+            if (now - last >= 120 || sb.length() > 8192) flush();
+        }
+
+        synchronized void flush() {
+            if (sb.length() == 0) return;
+            String text = sb.toString();
+            sb.setLength(0);
+            last = System.currentTimeMillis();
+            try {
+                JSONObject o = new JSONObject();
+                o.put("text", text);
+                host.emit("ilog", o.toString());
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @JavascriptInterface public void installApk(final String path) {
+        if (path == null || !new File(path).isFile()) {
+            emitInstalled(path, false, "文件不存在");
+            return;
+        }
+        host.bg(new Runnable() { public void run() {
+            Shell.Run r = Shell.su("pm install -r " + Shell.q(path) + " 2>&1", 180000);
+            boolean ok = r.has("success") || r.has("成功");
+            emitInstalled(path, ok, r.out);
+        }});
+    }
+
+    private void emitInstalled(String path, boolean ok, String msg) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("kind", "apk");
+            o.put("path", path);
+            o.put("ok", ok);
+            o.put("msg", msg);
+            host.emit("installed", o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    /* ================= 冻结 ================= */
+
+    @JavascriptInterface public void freezePkg(final String pkg, final boolean disable) {
+        host.bg(new Runnable() { public void run() {
+            String r = Rom.freeze(host, pkg, disable);
+            JSONObject o = res(r);
+            put(o, "pkg", pkg);
+            put(o, "disable", disable);
+            host.emit("frozen", o.toString());
+            SysInfo.invalidateApps();
+        }});
+    }
+
+    @JavascriptInterface public void freezeMany(final String csv, final boolean disable) {
+        host.bg(new Runnable() { public void run() {
+            String[] pkgs = (csv == null ? "" : csv).split(",");
+            String r = Rom.freezeMany(host, pkgs, disable);
+            JSONObject o = res(r);
+            put(o, "batch", true);
+            put(o, "disable", disable);
+            put(o, "count", pkgs.length);
+            host.emit("frozen", o.toString());
+            SysInfo.invalidateApps();
+        }});
+    }
+
+    /* ================= 分区 / 字库 ================= */
+
+    @JavascriptInterface public void exportPart(final String name, final String dev) {
+        host.bg(new Runnable() { public void run() {
+            String r = SysInfo.exportPart(name, dev);
+            JSONObject o = res(r);
+            put(o, "kind", "export");
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    @JavascriptInterface public void flashPart(final String name, final String dev) {
+        host.pickImage(dev);
+    }
+
+    @JavascriptInterface public void fontBackup(final String mode) {
+        host.bg(new Runnable() { public void run() {
+            String r = SysInfo.fontBackup(mode == null ? "key" : mode);
+            JSONObject o = res(r);
+            put(o, "kind", "font");
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    @JavascriptInterface public void fontEstimate(final String mode) {
+        host.bg(new Runnable() { public void run() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", "fontest");
+                o.put("mode", mode);
+                o.put("data", new JSONObject(SysInfo.fontEstimate(mode == null ? "key" : mode)));
+                host.emit("sys", o.toString());
+            } catch (Exception ignored) {}
+        }});
+    }
+
+    /* ================= 机型伪装 ================= */
+
+    @JavascriptInterface public void spoofProps() {
+        host.bg(new Runnable() { public void run() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", "spoofprops");
+                o.put("masked", Spoof.masked());
+                o.put("data", new JSONObject(Spoof.props()));
+                host.emit("sys", o.toString());
+            } catch (Exception ignored) {}
+        }});
+    }
+
+    @JavascriptInterface public void spoofApply(final String json) {
+        host.bg(new Runnable() { public void run() {
+            String r = Spoof.apply(json);
+            JSONObject o = res(r);
+            put(o, "kind", "spoof");
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    @JavascriptInterface public void spoofRestore() {
+        host.bg(new Runnable() { public void run() {
+            String r = Spoof.restore();
+            JSONObject o = res(r);
+            put(o, "kind", "spoof");
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    /* ================= 内置 LSPosed ================= */
+
+    @JavascriptInterface public void lspBundle() {
+        host.bg(new Runnable() { public void run() {
+            try {
+                File out = new File(host.getFilesDir(), "lsposed-bundle.zip");
+                InputStream in = host.getAssets().open("bundle/lsposed.zip");
+                FileOutputStream fo = new FileOutputStream(out);
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                fo.close();
+                in.close();
+
+                JSONObject o = new JSONObject();
+                o.put("id", "lspbundle");
+                o.put("path", out.getAbsolutePath());
+                o.put("size", out.length());
+                java.util.zip.ZipFile zf = new java.util.zip.ZipFile(out);
+                java.util.zip.ZipEntry en = zf.getEntry("module.prop");
+                String ver = "", name = "LSPosed", vc = "";
+                if (en != null) {
+                    java.io.BufferedReader br = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(zf.getInputStream(en)));
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        line = line.trim();
+                        if (line.startsWith("version=")) ver = line.substring(8);
+                        else if (line.startsWith("versionCode=")) vc = line.substring(12);
+                        else if (line.startsWith("name=")) name = line.substring(5);
+                    }
+                    br.close();
+                }
+                zf.close();
+                o.put("ver", ver);
+                o.put("verCode", vc);
+                o.put("name", name);
+                host.emit("sys", o.toString());
+            } catch (Exception e) {
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("id", "lspbundle");
+                    o.put("error", String.valueOf(e.getMessage()));
+                    host.emit("sys", o.toString());
+                } catch (Exception ignored) {}
+            }
+        }});
+    }
+
+    /* ================= 导出 ================= */
+
+    @JavascriptInterface public void exportApks(final String csv) {
+        host.bg(new Runnable() { public void run() {
+            String r = SysInfo.exportApks(host, csv == null ? "" : csv);
+            JSONObject o = res(r);
+            put(o, "kind", "appbackup");
+            host.emit("opdone", o.toString());
+        }});
+    }
+
+    /** 诊断报告：采集要跑多条 root 命令，放后台线程，结果按 opdone 回推 */
+    @JavascriptInterface public void exportDiag() {
+        host.bg(new Runnable() { public void run() {
+            String path = "";
+            try {
+                File dir = new File("/storage/emulated/0/Download/Omnix");
+                dir.mkdirs();
+                File f = new File(dir, "omnix-diag-" + SysInfo.stamp() + ".txt");
+                FileOutputStream fo = new FileOutputStream(f);
+                fo.write(SysInfo.diag(host).getBytes(StandardCharsets.UTF_8));
+                fo.close();
+                path = f.getAbsolutePath();
+            } catch (Exception ignored) {}
+            try {
+                JSONObject o = new JSONObject();
+                o.put("kind", "diag");
+                o.put("ok", !path.isEmpty());
+                o.put("path", path);
+                host.emit("opdone", o.toString());
+            } catch (Exception ignored) {}
+        }});
+    }
+
+    /** 配置导出（主题 / 订阅 / 开关，纯 JSON，不含设备数据） */
+    @JavascriptInterface public String exportConfig(String json) {
+        try {
+            File dir = new File("/storage/emulated/0/Download/Omnix");
+            dir.mkdirs();
+            File f = new File(dir, "omnix-config-" + SysInfo.stamp() + ".json");
+            FileOutputStream out = new FileOutputStream(f);
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+            out.close();
+            return "ok\u0001" + f.getAbsolutePath();
+        } catch (Exception e) { return "fail\u0001" + e.getMessage(); }
+    }
+
+    @JavascriptInterface public void importConfig() { host.pickConfig(); }
+
+    /* ================= 权限 ================= */
+
+    @JavascriptInterface public String permStatus() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("storage", host.hasStorage());
+            o.put("root", Env.hasRoot());
+            o.put("su", Env.suExists());
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
+
+    @JavascriptInterface public void openPerm(String kind) { host.openPermission(kind); }
+
+    /* ================= 探测 ================= */
+
+    @JavascriptInterface public void rootReset() {
+        host.bg(new Runnable() { public void run() {
+            Env.resetRoot();
+            Root.reset(host);
+            Rom.resetPm(host);
+            Modules.invalidateXposed();
+            SysInfo.invalidateApps();
+            host.emit("env", Env.snapshot(host));
+        }});
+    }
+
+    /** 机型 / 管理器适配总览 */
+    @JavascriptInterface public String adaptReport() { return Adapt.report(host); }
+
+    /** 手动指定冻结通道：auto / pm / cmd / window / tool */
+    @JavascriptInterface public void setFreezeChannel(String ch) {
+        Adapt.setOverride(host, ch);
+        Rom.resetPm(host);
+        host.emit("toast", "冻结方式已设为 " + Adapt.channelLabel(ch == null ? "auto" : ch));
+    }
+
+    @JavascriptInterface public String rootInfo() { return Root.report(host); }
+
+    @JavascriptInterface public String romInfo() { return Rom.report(host).toString(); }
+
+    /* ================= 结果打包 ================= */
+
+    /** 把 "状态\u0001信息\u0001细节\u0001错误码" 拆进 JSON，兼容只有两段的旧返回 */
+    private static JSONObject res(String raw) {
+        JSONObject o = new JSONObject();
+        String[] p = (raw == null ? "" : raw).split("\u0001", -1);
+        try {
+            o.put("ok", "ok".equals(p[0]));
+            o.put("msg", p.length > 1 ? p[1] : "");
+            o.put("detail", p.length > 2 ? p[2] : "");
+            o.put("code", p.length > 3 ? p[3] : "");
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    private static void put(JSONObject o, String k, Object v) {
+        try { o.put(k, v); } catch (Exception ignored) {}
+    }
+
+    /** 读取配置导入文件时用 */
+    String readText(Uri uri) {
+        try {
+            InputStream in = host.getContentResolver().openInputStream(uri);
+            if (in == null) return "";
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) { return ""; }
+    }
+}
