@@ -76,7 +76,9 @@ body::before {
   filter: blur(10px);
 }
 
-img { max-width: 100%; display: block; }
+/* height:auto 必须有：img 上写了 width/height 属性时，浏览器会把 height 当固定值，
+   配合 width:100% 会把截图纵向拉伸（手机端两列时尤其明显） */
+img { max-width: 100%; height: auto; display: block; }
 
 a { color: var(--acc1); text-decoration: none; }
 a:hover { text-decoration: underline; }
