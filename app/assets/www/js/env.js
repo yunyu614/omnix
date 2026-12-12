@@ -8,22 +8,9 @@ function fillEnv(e) {
     if (changed && S.mode === "auto") applyTheme();
   }
   const root = !!e.root;
-  const img = $("mgr-icon"), fb = $("mgr-fallback"), dot = $("mgr-dot");
   const mgrs = e.managers || [];
   const mgr = mgrs[0];
-
-  // 首页已改为信息面板，图标容器可能不存在；全部判空，避免整个 fillEnv 崩掉
-  if (img && fb) {
-    if (mgr && mgr.icon) {
-      img.src = "data:image/png;base64," + mgr.icon;
-      img.style.display = "";
-      fb.style.display = "none";
-    } else {
-      img.style.display = "none";
-      fb.style.display = "";
-    }
-  }
-  if (dot) dot.className = "dot " + (root ? "ok" : (e.su ? "wait" : ""));
+  // 首页重构为信息面板后不再渲染管理器图标（mgr-icon/mgr-fallback/mgr-dot 已移除）
 
   set("e-mgr", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("e-mgrver", mgrs.length ? mgrs[0].ver : "—");
@@ -94,11 +81,14 @@ $("btn-recheck").onclick = () => {
 };
 
 /* ================= 设备详情 ================= */
-$("dev-more").onclick = () => {
+/* 首页改版后 dev-more / dev-grid 已不存在；这里必须判空，
+   否则顶层赋值抛 TypeError，导致本文件后续函数全部未定义 */
+function openDevDetail() {
   openSub("dev", "设备详情", "厂商 / 屏幕 / 网络 / 系统");
   if (A.detail) A.detail();
-};
-$("dev-grid").onclick = () => $("dev-more").click();
+}
+const _devMore = $("dev-more");
+if (_devMore) _devMore.onclick = openDevDetail;
 
 function kvRows(obj) {
   return Object.keys(obj).filter(k => obj[k] != null && String(obj[k]).length)

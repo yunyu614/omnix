@@ -70,6 +70,13 @@ else
   fail "入口审计（见 build-logs/audit-tools.log）"
 fi
 
+echo "[7c] 按钮绑定 / 幽灵引用审计"
+if node test/audit-buttons.js > build-logs/audit-buttons.log 2>&1; then
+  pass "按钮全部绑定，无幽灵引用"
+else
+  fail "按钮审计（见 build-logs/audit-buttons.log）"
+fi
+
 echo "[8] APK 结构"
 if [ -f "$APK" ]; then
   apksigner verify "$APK" >/dev/null 2>&1 && pass "签名校验" || fail "签名校验"
