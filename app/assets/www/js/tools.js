@@ -9,51 +9,32 @@ const MANAGERS = [
   { n: "APatch",        repo: "bmax121/APatch",              pkg: "com.blink.apatch",     d: "boot 分区 patch 方案，免内核编译" }
 ];
 
-/* 工具按分类组织（规格书 1.3）：
- * A 分区与固件 / B 备份与恢复 / C 字体与主题 / D 应用管理 / E 系统管理 */
-const TOOL_GROUPS = [
-  { g: "分区与固件", items: [
-    { id: "payload",    icon: "🗜", n: "ROM 分区提取", d: "OTA ZIP / payload.bin 只读提取" },
-    { id: "part",       icon: "💽", n: "镜像分区",     d: "分区导出 / 刷入 · by-name 表" },
-  ]},
-  { g: "备份与恢复", items: [
-    { id: "font",       icon: "🧬", n: "字库备份",     d: "persist / modem / nvdata 关键分区" },
-    { id: "appbackup",  icon: "📤", n: "应用备份",     d: "自选应用导出安装包（含 split）" },
-  ]},
-  { g: "字体与主题", items: [
-    { id: "theme-maker", icon: "🎨", n: "字体主题包制作", d: "TTF/OTF → MTZ，独立页面" },
-  ]},
-  { g: "应用管理", items: [
-    { id: "apps",       icon: "🧊", n: "应用冻结",     d: "冻结或启用指定应用（pm disable）" },
-    { id: "appcat",     icon: "🎁", n: "应用收录",     d: "Shizuku / Termux / MT / Scene 等" },
-  ]},
-  { g: "系统管理", items: [
-    { id: "mgr",        icon: "📦", n: "管理器收录",   d: "官方 Root 管理器与版本下载" },
-    { id: "spoof",      icon: "🎭", n: "机型伪装",     d: "改机型 / 品牌 / 指纹，可一键还原" },
-    { id: "newdl",      icon: "🔗", n: "链接下载",     d: "粘贴直链，自选线程数" },
-    { id: "dl",         icon: "⬇️", n: "下载中心",     d: "实时进度、历史记录与安装" },
-    { id: "localzip",   icon: "📦", n: "本地刷入",     d: "选 zip 直接刷模块（支持音量键选择）" },
-    { id: "lsp",        icon: "🧩", n: "刷入 LSPosed", d: "一键刷入，可选附带 Zygisk Next" },
-    { id: "datamgr",    icon: "🗂", n: "订阅与配置",   d: "自定义订阅源 · 配置导出导入" },
-  ]},
-];
-
-const TOOLS = TOOL_GROUPS.reduce((a, g) => a.concat(g.items), []);
+/* 工具：不分类，平铺一行两个 */
+const TOOLS = [
+  { id: "payload",    icon: "🗜", n: "ROM 分区提取", d: "OTA ZIP / payload.bin 只读提取" },
+  { id: "part",       icon: "💽", n: "镜像分区",     d: "分区导出 / 刷入 · by-name 表" },
+  { id: "font",       icon: "🧬", n: "字库备份",     d: "persist / modem / nvdata" },
+  { id: "appbackup",  icon: "📤", n: "应用备份",     d: "导出安装包（含 split）" },
+  { id: "theme-maker",icon: "🎨", n: "字体主题包",   d: "TTF/OTF → MTZ" },
+  { id: "apps",       icon: "🧊", n: "应用冻结",     d: "冻结或启用指定应用" },
+  { id: "appcat",     icon: "🎁", n: "应用收录",     d: "Shizuku / Termux / MT" },
+  { id: "mgr",        icon: "📦", n: "管理器收录",   d: "官方 Root 管理器" },
+  { id: "spoof",      icon: "🎭", n: "机型伪装",     d: "改机型 / 品牌 / 指纹" },
+  { id: "newdl",      icon: "🔗", n: "链接下载",     d: "粘贴直链，自选线程" },
+  { id: "dl",         icon: "⬇️", n: "下载中心",     d: "进度 / 历史 / 安装" },
+  { id: "localzip",   icon: "🧩", n: "本地刷入",     d: "选 zip 刷模块" },
+  { id: "lsp",        icon: "🪝", n: "刷入 LSPosed", d: "一键刷入 + Zygisk Next" },
+  { id: "datamgr",    icon: "🗂", n: "订阅与配置",   d: "订阅源 · 配置导入导出" },
+ ];
 
 function renderTools() {
   const box = $("tool-grid");
   if (!box) return;
-  box.innerHTML = TOOL_GROUPS.map(g => `
-    <div class="tool-group">
-      <div class="group-title">${esc(g.g)}</div>
-      <div class="tool-cols">
-        ${g.items.map(t => `
-          <div class="glass tool-cell" data-t="${t.id}">
-            <div class="ti">${t.icon}</div>
-            <div class="tn">${esc(t.n)}</div>
-            <div class="td">${esc(t.d)}</div>
-          </div>`).join("")}
-      </div>
+  box.innerHTML = TOOLS.map(t => `
+    <div class="glass tool-cell" data-t="${t.id}">
+      <div class="ti">${t.icon}</div>
+      <div class="tn">${esc(t.n)}</div>
+      <div class="td">${esc(t.d)}</div>
     </div>`).join("");
   box.querySelectorAll(".tool-cell").forEach(el => {
     el.onclick = () => openTool(el.dataset.t);

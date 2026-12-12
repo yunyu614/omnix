@@ -389,3 +389,57 @@ $("btn-legal").onclick = () => showSheet("侵权与免责说明", LEGAL);
   }
   window.fillCacheSize = fillCacheSize;
 })();
+
+/* ================= 下载中心：手动输入链接 ================= */
+(function bindDlUrlInput() {
+  var TH = 8;
+  function $(id) { return document.getElementById(id); }
+  function guess(url) {
+    try {
+      var u = new URL(url);
+      var p = decodeURIComponent(u.pathname.split("/").pop() || "");
+      if (p && p.indexOf(".") > 0) return p;
+    } catch (e) { }
+    return "download-" + Date.now() + ".bin";
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var seg = $("seg-dl-threads");
+    if (seg) {
+      seg.querySelectorAll("button").forEach(function (b) {
+        b.onclick = function () {
+          seg.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+          b.classList.add("on");
+          TH = +b.dataset.v;
+          if (A.downloadThreads) A.downloadThreads(TH);
+          if (A.cfgSet) A.cfgSet("dlthreads", String(TH));
+        };
+      });
+      var saved = 8;
+      try { saved = parseInt(A.cfgGet ? A.cfgGet("dlthreads", "8") : "8", 10) || 8; } catch (e) { }
+      TH = saved;
+      seg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", +b.dataset.v === saved); });
+    }
+
+    var btn = $("dl-url-start");
+    if (btn) btn.onclick = function () {
+      var url = ($("dl-url") && $("dl-url").value || "").trim();
+      if (!url) { toast("先填下载链接"); return; }
+      if (!/^https?:\/\//i.test(url)) { toast("只支持 http(s) 直链"); return; }
+      var name = ($("dl-name") && $("dl-name").value || "").trim() || guess(url);
+      if (!A.fetchFile) { toast("原生桥不可用"); return; }
+      try {
+        var taskId = A.fetchFile("u" + Date.now(), url, name);
+        if (!taskId) { toast("提交失败"); return; }
+        if (A.downloadThreads) A.downloadThreads(TH);
+        if (A.cfgSet) A.cfgSet("dlthreads", String(TH));
+        $("dl-url-result").innerHTML = '<span class="good">已加入：' + (typeof esc === "function" ? esc(name) : name) + ' · ' + TH + ' 线程</span>';
+        toast("已加入下载");
+        if ($("dl-url")) $("dl-url").value = "";
+        if ($("dl-name")) $("dl-name").value = "";
+      } catch (e) {
+        toast("提交失败：" + (e && e.message ? e.message : ""));
+      }
+    };
+  });
+})();

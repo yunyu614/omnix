@@ -20,6 +20,7 @@
         android:icon="@mipmap/ic_mist"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true"
+        android:extractNativeLibs="true"
         android:hardwareAccelerated="true">
 
 

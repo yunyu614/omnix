@@ -35,7 +35,16 @@ function fillEnv(e) {
     .filter(x => x[1]).map(([k, v]) => `<span class="c">${esc(k)} <b>${esc(v)}</b></span>`).join("");
 
   renderHealth();
-  set("d-model", [e.brand, e.model].filter(Boolean).join(" ") || "未识别");
+  // 封面副标题 + Root 环形
+  const bm = [e.brand, e.model].filter(Boolean).join(" ");
+  set("home-sub", (bm || "未识别设备") + (e.rom ? " · " + e.rom : ""));
+  const ring = $("root-ring");
+  if (ring) {
+    const pct = root ? 100 : 0;
+    ring.style.strokeDashoffset = String(264 - 264 * pct / 100);
+    ring.style.stroke = root ? "var(--acc1)" : "var(--mut)";
+  }
+  set("d-model", bm || "未识别");
   set("d-device", e.device || "未识别");
   set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("d-fp", e.fp || "未识别");

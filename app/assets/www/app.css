@@ -755,3 +755,55 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .field input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(127,127,127,.25);background:rgba(127,127,127,.08);color:inherit;font-size:14px;outline:none}
 .field input:focus{border-color:var(--acc,#5b8def)}
 .card-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* ============ 设计系统 2.0（参考若晴官调限频的层次） ============ */
+
+/* 工具：不分类，一行两个 */
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool-cell{display:flex;flex-direction:column;gap:5px;padding:16px 14px;border-radius:18px;cursor:pointer;min-height:92px;transition:transform .18s ease,box-shadow .22s ease}
+.tool-cell:active{transform:scale(.97)}
+.tool-cell .ti{font-size:21px;line-height:1}
+.tool-cell .tn{font-size:13.5px;font-weight:700;line-height:1.3}
+.tool-cell .td{font-size:11px;color:var(--mut);line-height:1.4}
+
+/* 首页主卡 */
+.hero-card{padding:18px 16px 14px;margin-bottom:12px}
+.hero-label{font-size:9.5px;font-weight:800;letter-spacing:1.4px;color:var(--acc1);opacity:.85;margin-bottom:6px}
+.hero-title{font-size:20px;font-weight:800;letter-spacing:-.4px;line-height:1.2}
+.hero-sub{font-size:11.5px;color:var(--mut);margin-top:3px}
+
+.hero-main{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 12px}
+.hero-big .big-num{font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1;color:var(--acc1)}
+.hero-big .big-cap{font-size:10.5px;color:var(--mut);margin-top:4px;letter-spacing:.3px}
+
+.hero-ring{position:relative;width:92px;height:92px;flex:none}
+.ring-svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:var(--glass2);stroke-width:8}
+.ring-fg{
+  fill:none;stroke:var(--acc1);stroke-width:8;stroke-linecap:round;
+  stroke-dasharray:264;stroke-dashoffset:264;
+  transition:stroke-dashoffset .9s cubic-bezier(.3,.9,.3,1),stroke .3s;
+}
+.ring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.ring-txt b{font-size:11px;font-weight:800;line-height:1.1;text-align:center;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ring-txt span{font-size:8px;letter-spacing:.8px;color:var(--mut);font-weight:700}
+
+.metric-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.metric{
+  background:var(--glass2);border:1px solid var(--line);border-radius:13px;
+  padding:9px 10px;display:flex;flex-direction:column;gap:3px;min-width:0;
+}
+.metric.wide{grid-column:span 3}
+.metric span{font-size:9.5px;color:var(--mut);letter-spacing:.2px}
+.metric b{font-size:12.5px;font-weight:700;line-height:1.3;word-break:break-all}
+
+/* 行头 */
+.row-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.row-head>b,.row-head>div>b{font-size:14px;font-weight:700}
+.row-head .lbl{display:block;font-size:10.5px;color:var(--mut);margin-top:2px}
+
+/* 状态摘要三联 */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat{background:var(--glass2);border:1px solid var(--line);border-radius:13px;padding:10px 8px;text-align:center}
+.stat b{display:block;font-size:18px;font-weight:800;letter-spacing:-.5px;color:var(--acc1);line-height:1.1}
+.stat span{display:block;font-size:9.5px;color:var(--mut);margin-top:3px}

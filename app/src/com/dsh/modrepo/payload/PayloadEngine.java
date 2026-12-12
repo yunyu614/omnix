@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
  */
 public class PayloadEngine {
 
-    public static final String BIN_NAME = "payload-dumper-arm64";
+    /** 作为 native lib 打包（lib/arm64-v8a/libpayload_dumper.so），安装后位于 nativeLibraryDir，可执行 */
+    public static final String BIN_NAME = "libpayload_dumper.so";
 
     private final Context app;
     private final File binFile;
@@ -74,12 +75,18 @@ public class PayloadEngine {
 
     public PayloadEngine(Context ctx) {
         this.app = ctx.getApplicationContext();
-        this.binFile = new File(app.getFilesDir(), "bin/" + BIN_NAME);
+        String nativeDir = app.getApplicationInfo().nativeLibraryDir;
+        File nb = nativeDir == null ? null : new File(nativeDir, BIN_NAME);
+        // app 数据目录在 Android 10+ 的 SELinux 下通常禁止 exec（app_data_file 无 execute 权限），
+        // 所以优先用安装时解压出来的 nativeLibraryDir 副本
+        this.binFile = (nb != null && nb.exists()) ? nb : new File(app.getFilesDir(), "bin/" + BIN_NAME);
     }
 
     /** 确保二进制就位；不依赖 root。 */
     public boolean ensureBinary() {
         try {
+            // nativeLibraryDir 里已有可执行副本，直接用
+            if (binFile.exists() && binFile.canExecute()) return true;
             File dir = binFile.getParentFile();
             if (dir != null && !dir.exists()) dir.mkdirs();
             long assetSize = -1;

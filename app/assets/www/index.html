@@ -25,48 +25,68 @@
 
   <!-- 首页 -->
   <section class="page on" id="p-home">
-    <!-- 极简首页：设备与系统 + Root 环境 + 轻量状态摘要 -->
-    <div class="card">
-      <div class="set-row"><b>设备与系统</b><span class="lbl" id="home-refresh-time">—</span></div>
-      <div class="grid" id="dev-grid">
-        <div><span class="lbl">品牌 / 型号</span><b id="d-model">—</b></div>
-        <div><span class="lbl">设备代号</span><b id="d-device">—</b></div>
-        <div><span class="lbl">Android</span><b id="d-android">—</b></div>
-        <div><span class="lbl">ROM</span><b id="d-rom">—</b></div>
-        <div><span class="lbl">内核</span><b id="d-kernel">—</b></div>
-        <div><span class="lbl">架构</span><b id="d-abi">—</b></div>
+    <!-- 首页：设备面板（参考若晴官调限频的层次：标签 → 标题 → 大数字 → 网格指标 → 列表行） -->
+    <div class="glass hero-card">
+      <div class="hero-label">OMNIX / SYSTEM MATRIX</div>
+      <div class="hero-title">设备面板</div>
+      <div class="hero-sub" id="home-sub">—</div>
+
+      <div class="hero-main">
+        <div class="hero-big">
+          <div class="big-num" id="d-android">—</div>
+          <div class="big-cap">Android 版本</div>
+        </div>
+        <div class="hero-ring">
+          <svg viewBox="0 0 100 100" class="ring-svg">
+            <circle cx="50" cy="50" r="42" class="ring-bg"></circle>
+            <circle cx="50" cy="50" r="42" class="ring-fg" id="root-ring"></circle>
+          </svg>
+          <div class="ring-txt"><b id="e-mgr">检测中</b><span>ROOT</span></div>
+        </div>
       </div>
+
+      <div class="metric-grid">
+        <div class="metric"><span>内核</span><b id="d-kernel">—</b></div>
+        <div class="metric"><span>架构</span><b id="d-abi">—</b></div>
+        <div class="metric"><span>分辨率</span><b id="d-screen">—</b></div>
+      </div>
+
       <details class="fold">
         <summary>详细信息</summary>
-        <div class="grid">
-          <div><span class="lbl">内存</span><b id="d-ram">—</b></div>
-          <div><span class="lbl">分辨率</span><b id="d-screen">—</b></div>
-          <div class="wide"><span class="lbl">处理器</span><b id="d-cpu">—</b></div>
-          <div class="wide"><span class="lbl">构建指纹</span><b id="d-fp">—</b></div>
+        <div class="metric-grid">
+          <div class="metric"><span>品牌 / 型号</span><b id="d-model">—</b></div>
+          <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
+          <div class="metric"><span>内存</span><b id="d-ram">—</b></div>
+          <div class="metric wide"><span>处理器</span><b id="d-cpu">—</b></div>
+          <div class="metric wide"><span>ROM</span><b id="d-rom">—</b></div>
+          <div class="metric wide"><span>构建指纹</span><b id="d-fp">—</b></div>
         </div>
       </details>
     </div>
 
-    <div class="card">
-      <div class="set-row"><b>Root 环境</b><span class="lbl" id="e-selinux">—</span></div>
-      <div class="kv-row">
-        <span class="kv"><span class="lbl">状态</span><b id="e-mgr">检测中…</b></span>
-        <span class="kv"><span class="lbl">管理器</span><b id="e-mgrname">—</b></span>
-        <span class="kv"><span class="lbl">版本</span><b id="e-mgrver">—</b></span>
+    <div class="glass card">
+      <div class="row-head">
+        <div><b>Root 环境</b><span class="lbl" id="e-selinux">—</span></div>
+        <button class="btn sm ghost" id="btn-recheck">刷新</button>
+      </div>
+      <div class="metric-grid">
+        <div class="metric"><span>管理器</span><b id="e-mgrname">—</b></div>
+        <div class="metric"><span>版本</span><b id="e-mgrver">—</b></div>
       </div>
       <div class="chips" id="env-chips"></div>
     </div>
 
-    <div class="card">
-      <div class="set-row"><b>状态摘要</b><button class="btn sm ghost" id="btn-recheck">刷新</button></div>
-      <div class="mcounts">
-        <div class="glass mcount" data-kind="root">
-          <div class="mc-l"><b id="mc-root">—</b><span>Root 模块</span></div>
-          <div class="mc-r">›</div>
+    <div class="glass card">
+      <div class="row-head"><b>状态摘要</b></div>
+      <div class="stat-row">
+        <div class="stat">
+          <b id="mc-root">—</b><span>Root 模块</span>
         </div>
-        <div class="glass mcount" data-kind="xposed">
-          <div class="mc-l"><b id="mc-xp">—</b><span>Xposed 模块</span></div>
-          <div class="mc-r">›</div>
+        <div class="stat">
+          <b id="mc-xp">—</b><span>Xposed 模块</span>
+        </div>
+        <div class="stat">
+          <b id="home-task">0</b><span>进行中任务</span>
         </div>
       </div>
       <div class="chips" id="health-chips"></div>
@@ -136,6 +156,16 @@
 
   <!-- 下载器 -->
   <section class="page" id="p-dl">
+    <div class="card">
+      <div class="row-head"><b>新建下载</b></div>
+      <label class="field"><span>下载链接</span><input id="dl-url" placeholder="https://… 直链" autocomplete="off" /></label>
+      <label class="field"><span>文件名（可留空）</span><input id="dl-name" placeholder="留空则从链接推断" autocomplete="off" /></label>
+      <div class="seg" id="seg-dl-threads">
+        <button data-v="2">2</button><button data-v="4">4</button><button data-v="8" class="on">8</button><button data-v="12">12</button><button data-v="16">16</button>
+      </div>
+      <div class="card-actions"><button class="btn" id="dl-url-start">开始下载</button></div>
+      <div id="dl-url-result" class="note"></div>
+    </div>
     <details class="fold">
       <summary>下载设置</summary>
       <div class="card">
