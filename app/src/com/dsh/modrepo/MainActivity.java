@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CONFIG = 1002;
     private static final int REQ_ZIP = 1004;
     private static final int REQ_FONT = 1005;
+    private static final int REQ_OTA = 1006;
     private static final int REQ_STORAGE = 1003;
 
     static MainActivity self = null;
@@ -141,6 +142,17 @@ public class MainActivity extends Activity {
         }});
     }
 
+    /** 选 OTA ZIP / payload.bin，回传 URI 给 JS 解析 */
+    void pickOta() {
+        ui(new Runnable() { public void run() {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("*/*");
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            try { startActivityForResult(i, REQ_OTA); }
+            catch (Exception e) { emit("toast", "无法打开文件选择器"); }
+        }});
+    }
+
     /** 选字体文件（ttf/otf），复制到 cache 后回传路径 */
     void pickFont() {
         ui(new Runnable() { public void run() {
@@ -199,6 +211,17 @@ public class MainActivity extends Activity {
             return;
         }
 
+        if (req == REQ_OTA && res == RESULT_OK) {
+            try {
+                String u = data.getData().toString();
+                JSONObject o = new JSONObject();
+                o.put("uri", u);
+                emit("otapicked", o.toString());
+            } catch (Exception e) {
+                emit("toast", "读取文件路径失败");
+            }
+            return;
+        }
         if (req == REQ_FONT && res == RESULT_OK) {
             final Uri uri = data.getData();
             bg(new Runnable() { public void run() {

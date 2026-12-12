@@ -9,34 +9,57 @@ const MANAGERS = [
   { n: "APatch",        repo: "bmax121/APatch",              pkg: "com.blink.apatch",     d: "boot 分区 patch 方案，免内核编译" }
 ];
 
-const TOOLS = [
-  { id: "dl",        icon: "⬇️", n: "下载中心",   d: "实时进度、历史记录与安装" },
-  { id: "mgr",       icon: "📦", n: "管理器收录", d: "官方 Root 管理器与版本下载" },
-  { id: "apps",      icon: "🧊", n: "应用冻结",   d: "冻结或启用指定应用（pm disable）" },
-  { id: "spoof",     icon: "🎭", n: "机型伪装",   d: "改机型 / 品牌 / 指纹，可一键还原" },
-  { id: "part",      icon: "💽", n: "镜像分区",   d: "分区导出 / 刷入 · by-name 表" },
-  { id: "appbackup", icon: "📤", n: "应用备份",   d: "自选应用导出安装包（含 split）" },
-  { id: "font",      icon: "🧬", n: "字库备份",   d: "persist / modem / nvdata 关键分区" },
-  { id: "localzip",  icon: "📦", n: "本地刷入",   d: "选 zip 直接刷模块（支持音量键选择）" },
-  { id: "lsp",       icon: "🧩", n: "刷入 LSPosed", d: "一键刷入，可选附带 Zygisk Next" },
-  { id: "appcat",    icon: "🎁", n: "应用收录",   d: "Shizuku / Termux / MT / Scene 等" },
-  { id: "datamgr",   icon: "🗂", n: "订阅与配置", d: "自定义订阅源 · 配置导出导入" }
+/* 工具按分类组织（规格书 1.3）：
+ * A 分区与固件 / B 备份与恢复 / C 字体与主题 / D 应用管理 / E 系统管理 */
+const TOOL_GROUPS = [
+  { g: "A. 分区与固件", items: [
+    { id: "payload",    icon: "🗜", n: "ROM 分区提取", d: "OTA ZIP / payload.bin 只读提取" },
+    { id: "part",       icon: "💽", n: "镜像分区",     d: "分区导出 / 刷入 · by-name 表" },
+  ]},
+  { g: "B. 备份与恢复", items: [
+    { id: "font",       icon: "🧬", n: "字库备份",     d: "persist / modem / nvdata 关键分区" },
+    { id: "appbackup",  icon: "📤", n: "应用备份",     d: "自选应用导出安装包（含 split）" },
+  ]},
+  { g: "C. 字体与主题", items: [
+    { id: "theme-maker", icon: "🎨", n: "字体主题包制作", d: "TTF/OTF → MTZ，独立页面" },
+  ]},
+  { g: "D. 应用管理", items: [
+    { id: "apps",       icon: "🧊", n: "应用冻结",     d: "冻结或启用指定应用（pm disable）" },
+    { id: "appcat",     icon: "🎁", n: "应用收录",     d: "Shizuku / Termux / MT / Scene 等" },
+  ]},
+  { g: "E. 系统管理", items: [
+    { id: "mgr",        icon: "📦", n: "管理器收录",   d: "官方 Root 管理器与版本下载" },
+    { id: "spoof",      icon: "🎭", n: "机型伪装",     d: "改机型 / 品牌 / 指纹，可一键还原" },
+    { id: "dl",         icon: "⬇️", n: "下载中心",     d: "实时进度、历史记录与安装" },
+    { id: "localzip",   icon: "📦", n: "本地刷入",     d: "选 zip 直接刷模块（支持音量键选择）" },
+    { id: "lsp",        icon: "🧩", n: "刷入 LSPosed", d: "一键刷入，可选附带 Zygisk Next" },
+    { id: "datamgr",    icon: "🗂", n: "订阅与配置",   d: "自定义订阅源 · 配置导出导入" },
+  ]},
 ];
+
+const TOOLS = TOOL_GROUPS.reduce((a, g) => a.concat(g.items), []);
 
 function renderTools() {
   const box = $("tool-grid");
   if (!box) return;
-  box.innerHTML = TOOLS.map(t => `
-    <div class="glass tool" data-t="${t.id}">
-      <div class="ti">${t.icon}</div>
-      <div class="tn">${esc(t.n)}</div>
+  box.innerHTML = TOOL_GROUPS.map(g => `
+    <div class="tool-group">
+      <div class="group-title">${esc(g.g)}</div>
+      ${g.items.map(t => `
+        <div class="glass tool-row" data-t="${t.id}">
+          <div class="ti">${t.icon}</div>
+          <div class="grow"><div class="tn">${esc(t.n)}</div><div class="td">${esc(t.d)}</div></div>
+          <div class="chev">›</div>
+        </div>`).join("")}
     </div>`).join("");
-  box.querySelectorAll(".tool").forEach(el => {
+  box.querySelectorAll(".tool-row").forEach(el => {
     el.onclick = () => openTool(el.dataset.t);
   });
 }
 
 function openTool(id) {
+  if (id === "payload") { openSub("payload", "ROM 分区提取", "只读提取，不刷写"); return; }
+  if (id === "theme-maker") { openSub("theme-maker", "字体主题包制作", "TTF/OTF → MTZ"); return; }
   if (id === "mgr") {
     openSub("mgr", "管理器收录", "官方 Root 管理器");
     if (!$("mgr-list").children.length) renderManagers();

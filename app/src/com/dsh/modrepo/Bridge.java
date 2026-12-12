@@ -959,4 +959,140 @@ final class Bridge {
             return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
         }
     }
+
+    // ---- ROM / OTA 分区提取（只读，不刷写）----
+
+    private com.dsh.modrepo.payload.PayloadEngine payEng;
+    private volatile boolean payCancel;
+    private com.dsh.modrepo.payload.PayloadEngine.CancelCheck payCheck = new com.dsh.modrepo.payload.PayloadEngine.CancelCheck() {
+        public boolean isCancelled() { return payCancel; }
+    };
+
+    private com.dsh.modrepo.payload.PayloadEngine pe() {
+        if (payEng == null) payEng = new com.dsh.modrepo.payload.PayloadEngine(ctx);
+        return payEng;
+    }
+
+    @JavascriptInterface public void payloadPick() { host.pickOta(); }
+
+    /** 解析 payload 或 OTA zip，返回分区表 JSON。 */
+    @JavascriptInterface public void payloadList(final String uriStr) {
+        try {
+            android.net.Uri uri = android.net.Uri.parse(uriStr);
+            host.emit("pay_list_start", uriStr);
+            String local = pe().localize(uri, ctx.getCacheDir(), null);
+            pe().list(local, new com.dsh.modrepo.payload.PayloadEngine.ListCb() {
+                public void onList(java.util.List<com.dsh.modrepo.payload.PayloadEngine.Partition> parts,
+                                   String device, String version, String err) {
+                    try {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("ok", err == null);
+                        o.put("error", err == null ? "" : err);
+                        org.json.JSONArray arr = new org.json.JSONArray();
+                        if (parts != null) {
+                            for (com.dsh.modrepo.payload.PayloadEngine.Partition p : parts) {
+                                org.json.JSONObject po = new org.json.JSONObject();
+                                po.put("name", p.name);
+                                po.put("size", p.size);
+                                po.put("op", p.op);
+                                po.put("needsOld", p.needsOld);
+                                po.put("supported", p.supported);
+                                arr.put(po);
+                            }
+                        }
+                        o.put("partitions", arr);
+                        o.put("local", local);
+                        host.emit("pay_list", o.toString());
+                    } catch (Exception e) {
+                        host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+                    }
+                }
+            });
+        } catch (Exception e) {
+            host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+        }
+    }
+
+    /** 提取选中分区（csv 为空表示全量，由 UI 二次确认后传入全部）。 */
+    @JavascriptInterface public void payloadExtract(final String localPath, final String csv,
+                                                    final String outDir, final int concurrency) {
+        payCancel = false;
+        final java.io.File out = new java.io.File(outDir);
+        final java.util.List<String> parts = new java.util.ArrayList<String>();
+        if (csv != null) {
+            for (String x : csv.split(",")) {
+                String t = x.trim();
+                if (t.length() > 0) parts.add(t);
+            }
+        }
+        host.emit("pay_extract_start", String.valueOf(parts.size()));
+        pe().extract(localPath, parts, out, concurrency,
+                new com.dsh.modrepo.payload.PayloadEngine.ProgressCb() {
+                    public void onProgress(String phase, int percent, String partition, String line) {
+                        host.emit("pay_progress", phase + "|" + percent + "|" + partition);
+                    }
+                },
+                new com.dsh.modrepo.payload.PayloadEngine.ExtractCb() {
+                    public void onDone(boolean ok, String dir, String err) {
+                        try {
+                            org.json.JSONObject o = new org.json.JSONObject();
+                            o.put("ok", ok);
+                            o.put("error", err == null ? "" : err);
+                            o.put("dir", dir == null ? "" : dir);
+                            o.put("files", listFiles(dir));
+                            host.emit("pay_done", o.toString());
+                        } catch (Exception e) {
+                            host.emit("pay_done", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+                        }
+                    }
+                }, payCheck);
+    }
+
+    /** 导出资产列表（文件名|大小|路径），供 UI 展示结果。 */
+    private String listFiles(String dir) {
+        try {
+            if (dir == null) return "[]";
+            java.io.File d = new java.io.File(dir);
+            java.io.File[] fs = d.listFiles();
+            if (fs == null) return "[]";
+            org.json.JSONArray arr = new org.json.JSONArray();
+            for (java.io.File f : fs) {
+                if (!f.isFile()) continue;
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("name", f.getName());
+                o.put("size", f.length());
+                o.put("path", f.getAbsolutePath());
+                String sha = null;
+                try {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    java.io.FileInputStream in = new java.io.FileInputStream(f);
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+                    in.close();
+                    StringBuilder sb = new StringBuilder();
+                    for (byte b : md.digest()) sb.append(String.format("%02x", b));
+                    sha = sb.toString();
+                } catch (Throwable ignored) { }
+                o.put("sha256", sha == null ? "" : sha);
+                arr.put(o);
+            }
+            return arr.toString();
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    @JavascriptInterface public void payloadCancel() { payCancel = true; }
+
+    /** 查询引擎是否可用（解压 + 执行探测）。 */
+    @JavascriptInterface public String payloadReady() {
+        try {
+            boolean ok = pe().ensureBinary();
+            return "{\"ok\":" + ok + "}";
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
 }

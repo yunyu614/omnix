@@ -700,3 +700,20 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .quirk-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .quirk{display:flex;gap:7px;font-size:12px;line-height:1.55;color:var(--sub)}
 .quirk::before{content:"·";color:var(--acc1);font-weight:700;flex:none}
+
+/* 工具分类目录（规格书 1.3） */
+.tool-group{margin-bottom:14px}
+.group-title{font-size:12px;font-weight:700;color:var(--mut);padding:10px 4px 8px;letter-spacing:.4px}
+.tool-row{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:6px;border-radius:14px;cursor:pointer}
+.tool-row .ti{font-size:20px;line-height:1}
+.tool-row .tn{font-size:14.5px;font-weight:600}
+.tool-row .td{font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.4}
+.chev{color:var(--mut);font-size:20px;padding-left:4px}
+/* 分区提取进度条 */
+.progress{height:8px;border-radius:4px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:8px}
+.progress i{display:block;height:100%;background:var(--acc,#5b8def);transition:width .2s}
+/* 结果列表 */
+.row.chk{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid rgba(127,127,127,.12)}
+.row.chk:last-child{border-bottom:0}
+.row.chk small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
+.mono{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--mut);word-break:break-all}

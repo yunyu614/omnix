@@ -193,6 +193,64 @@
   </section>
 
   <!-- 镜像分区 -->
+  <section class="page" id="p-payload">
+    <div class="bar"><h2>ROM 分区提取</h2></div>
+    <div class="note">只读提取，不会修改或刷写手机当前分区。</div>
+    <div class="card" id="pay-src-card">
+      <div class="set-row">
+        <div class="set-l"><b>来源</b><span class="lbl" id="pay-src-label">未选择</span></div>
+        <button class="btn sm" id="pay-pick">选择 OTA / payload</button>
+      </div>
+      <div class="card-actions" id="pay-actions" style="display:none">
+        <button class="btn sm" id="pay-parse">解析</button>
+      </div>
+    </div>
+    <div class="card" id="pay-info" style="display:none"></div>
+    <div class="card" id="pay-parts-card" style="display:none">
+      <div class="set-row"><b>分区</b><button class="btn sm ghost" id="pay-selall">全选</button><button class="btn sm ghost" id="pay-selnone">清空</button></div>
+      <div class="list" id="pay-parts"></div>
+    </div>
+    <div class="card" id="pay-out-card" style="display:none">
+      <div class="set-row">
+        <div class="set-l"><b>输出目录</b><span class="lbl" id="pay-out-label"></span></div>
+      </div>
+      <div class="set-row">
+        <div class="set-l"><b>并发</b><span class="lbl" id="pay-conc-label">4</span></div>
+        <button class="btn sm ghost" id="pay-conc-minus">−</button>
+        <button class="btn sm ghost" id="pay-conc-plus">+</button>
+      </div>
+      <div class="card-actions">
+        <button class="btn" id="pay-start">开始提取</button>
+        <button class="btn ghost" id="pay-cancel" style="display:none">取消</button>
+      </div>
+    </div>
+    <div class="card" id="pay-prog-card" style="display:none">
+      <div class="set-row"><b>进度</b><span class="lbl" id="pay-prog-label">0%</span></div>
+      <div class="progress"><i id="pay-prog-bar" style="width:0%"></i></div>
+    </div>
+    <div class="card" id="pay-result" style="display:none"></div>
+  </section>
+
+  <section class="page" id="p-theme-maker">
+    <div class="bar"><h2>字体主题包制作</h2></div>
+    <div class="note">把 TTF/OTF 字体转成 MIUI 主题包（MTZ）。只生成文件，不自动应用到系统。</div>
+    <div class="card">
+      <div class="set-row">
+        <div class="set-l"><b>字体文件</b><span class="lbl" id="tm-font-label">未选择</span></div>
+        <button class="btn sm" id="tm-pick">选择字体</button>
+      </div>
+      <div id="tm-meta" class="note"></div>
+    </div>
+    <div class="card">
+      <label class="field"><span>主题名称</span><input id="tm-title" placeholder="例如：古韵芳华仿宋" /></label>
+      <label class="field"><span>作者</span><input id="tm-author" placeholder="留空则不写" /></label>
+      <label class="field"><span>描述</span><input id="tm-desc" placeholder="可选" /></label>
+      <div class="card-actions">
+        <button class="btn" id="tm-build">生成 MTZ</button>
+      </div>
+      <div id="tm-result" class="note"></div>
+    </div>
+  </section>
   <section class="page" id="p-part">
     <div class="sub-head">
       <button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -267,19 +325,6 @@
       <p class="note">保存到 Download/ModRepo/font-store/{key|full}/&lt;时间戳&gt;/。完整备份体积较大，确认剩余空间充足。</p>
     </div>
 
-    <div class="glass card" style="margin-top:12px">
-      <div class="set-row">
-        <div class="set-l"><b>字体主题包制作</b><span class="lbl">导入 TTF/OTF，生成小米主题可导入的 MTZ</span></div>
-        <em class="ver" id="mtz-state">未选择</em>
-      </div>
-      <div class="md-row" style="margin-top:10px">
-        <button class="btn sm" id="mtz-pick">选择字体</button>
-        <button class="btn sm ghost" id="mtz-build">生成 MTZ</button>
-      </div>
-      <div id="mtz-info" class="note" style="margin-top:10px"></div>
-      <input class="inp" id="mtz-title" placeholder="主题名称（必填）" style="margin-top:8px">
-      <input class="inp" id="mtz-author" placeholder="作者（可留空）" style="margin-top:6px">
-    </div>
     <div id="font-out"></div>
   </section>
 
@@ -441,8 +486,8 @@
 <nav id="nav" class="float">
   <button data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M6 9.8V20h12V9.8"/></svg><span>首页</span></button>
   <button data-p="mod"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>模块</span></button>
-  <button data-p="tools"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-4 4-6-6z"/><path d="M4 14l6 6M4 20l4-4"/></svg><span>多功能</span></button>
-  <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/></svg><span>设置</span></button>
+  <button data-p="tools"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-4 4-6-6z"/><path d="M4 14l6 6M4 20l4-4"/></svg><span>工具</span></button>
+  <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/></svg><span>我的</span></button>
 </nav>
 
 <div id="ilog" class="hidden">
@@ -486,7 +531,8 @@
 <script src="js/installed.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/settings.js"></script>
-<script src="js/font.js"></script>
+<script src="js/theme-maker.js"></script>
+<script src="js/payload.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>
