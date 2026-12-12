@@ -12,7 +12,6 @@ window.onerror = function (m, s, l) {
 
   applyTheme();
   renderThemes();
-  renderSubs();
   renderTools();
 
   const verEl = $("ab-ver");
@@ -29,7 +28,6 @@ window.onerror = function (m, s, l) {
   else fillEnv({ root: false });
 
   // 适配策略（设置页与设备详情共用）
-  renderAdapt(false);
 
   // 已安装模块计数 + 版本表（用于模块页更新检测）
   if (A.modules) A.modules();

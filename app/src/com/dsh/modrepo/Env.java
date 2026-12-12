@@ -149,7 +149,30 @@ final class Env {
             }
             r.close();
         } catch (Exception ignored) {}
+        // MIUI/HyperOS 的「内存扩展」有的走 swapfile 而不是 zram，
+        // SwapTotal 可能是 0，这里用 /proc/swaps 再确认一次
+        long swapByFile = swapsTotalKb();
+        if (swapByFile > swap) swap = swapByFile;
         return new long[]{total, swap};
+    }
+
+    /** /proc/swaps 里各分区的 Size 列合计（KB） */
+    private static long swapsTotalKb() {
+        long sum = 0;
+        try {
+            BufferedReader r = new BufferedReader(new FileReader("/proc/swaps"));
+            String l;
+            boolean first = true;
+            while ((l = r.readLine()) != null) {
+                if (first) { first = false; continue; }  // 表头
+                String[] p = l.trim().split("\\s+");
+                if (p.length >= 4) {
+                    try { sum += Long.parseLong(p[3]); } catch (Throwable ignored) { }
+                }
+            }
+            r.close();
+        } catch (Throwable ignored) { }
+        return sum;
     }
 
     private static long parseKb(String line) {

@@ -25,46 +25,6 @@ function localHit(name) {
   return best;
 }
 
-/* ================= 机型 / 管理器适配 ================= */
-
-let adaptCache = null;
-
-function renderAdapt(force) {
-  const line = $("adapt-line");
-  const box = $("adapt-quirks");
-  if (!line || !box) return;
-
-  const paint = a => {
-    adaptCache = a;
-    const order = (a.freezeOrder || []).join(" → ") || "—";
-    line.textContent = (a.backend || "未检测") + " · " + (a.rom || "未知 ROM")
-      + " · 冻结 " + order;
-    const quirks = a.quirks || [];
-    box.innerHTML = quirks.length
-      ? quirks.map(q => `<div class="quirk">${esc(q)}</div>`).join("")
-      : '<div class="quirk">没有检测到特殊适配项</div>';
-    const seg = $("seg-freeze");
-    if (seg) {
-      const cur = a.freezeOverride || "auto";
-      seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === cur));
-    }
-  };
-
-  if (!force && adaptCache) { paint(adaptCache); return; }
-  line.textContent = "检测中…";
-  try {
-    paint(JSON.parse(A.adaptReport ? A.adaptReport() : "{}"));
-  } catch (e) {
-    line.textContent = "读取失败";
-  }
-}
-
-$("adapt-refresh").onclick = () => {
-  if (A.rootReset) A.rootReset();
-  if (A.rootReset && A.env) A.env();
-  setTimeout(() => renderAdapt(true), 600);
-};
-
 (function bindFreeze() {
   const seg = $("seg-freeze");
   if (!seg) return;
@@ -84,70 +44,7 @@ bindSeg("seg-bar", "bar", applyTheme);
 bindSeg("seg-tr", "tr");
 bindSeg("seg-autotr", "autoTr");
 
-/* ================= 订阅源 ================= */
-
-function renderSubs() {
-  const box = $("sub-list");
-  if (!box) return;
-  if (!S.subs.length) { box.innerHTML = '<div class="empty">还没有订阅源</div>'; return; }
-  box.innerHTML = S.subs.map((s, i) => `
-    <div class="sub ${s.on === false ? "off" : ""}">
-      <div class="si"><div class="sn">${esc(s.name)} ${s.on === false ? '<span class="tag">停用</span>' : ""}</div>
-        <div class="su">${esc(s.url)}</div></div>
-      <div class="ob">
-        <button class="mini" data-a="toggle" data-i="${i}">${s.on === false ? "启用" : "停用"}</button>
-        <button class="mini" data-a="edit" data-i="${i}">编辑</button>
-        <button class="mini del" data-a="del" data-i="${i}">删除</button>
-      </div></div>`).join("");
-  box.querySelectorAll(".mini").forEach(b => {
-    b.onclick = () => {
-      const i = +b.dataset.i, a = b.dataset.a;
-      if (a === "toggle") S.subs[i].on = S.subs[i].on === false;
-      else if (a === "del") { if (!confirm("删除「" + S.subs[i].name + "」？")) return; S.subs.splice(i, 1); }
-      else if (a === "edit") {
-        const s = S.subs[i];
-        const name = prompt("订阅名称", s.name);
-        if (name === null) return;
-        const url = prompt("链接 / owner/repo", s.url);
-        if (url === null) return;
-        S.subs[i] = { name: name.trim() || url.trim(), url: url.trim(), on: s.on !== false };
-      }
-      saveCfg();
-      renderSubs();
-    };
-  });
-}
-
-$("add-sub").onclick = () => {
-  const url = prompt("输入 GitHub 仓库（owner/repo）或 JSON 索引链接");
-  if (!url || !url.trim()) return;
-  const u = url.trim();
-  const gh = u.match(/github\.com\/([\w.-]+)\/([\w.-]+)/);
-  S.subs.push({
-    name: gh ? gh[1] + "/" + gh[2].replace(/\.git$/, "") : u.replace(/^https?:\/\//, "").slice(0, 40),
-    url: u, on: true
-  });
-  saveCfg();
-  renderSubs();
-  toast("已添加订阅");
-};
-
 /* ================= 配置导出 / 导入 ================= */
-
-$("btn-export").onclick = () => {
-  if (!A.exportConfig) { toast("当前版本不支持"); return; }
-  const payload = JSON.stringify({
-    app: "Omnix", version: A.version ? A.version() : "", time: new Date().toISOString(),
-    mode: S.mode, theme: S.theme, bar: S.bar, tr: S.tr, subs: S.subs
-  }, null, 2);
-  const r = String(A.exportConfig(payload)).split("\u0001");
-  toast(r[0] === "ok" ? "已导出：" + r[1] : "导出失败：" + r[1]);
-};
-
-$("btn-import").onclick = () => {
-  if (A.importConfig) A.importConfig();
-  else toast("当前版本不支持");
-};
 
 /** 导入配置（事件 config 推过来的文本） */
 function importConfigText(txt) {
