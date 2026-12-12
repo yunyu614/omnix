@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FLASH = 1001;
     private static final int REQ_CONFIG = 1002;
     private static final int REQ_ZIP = 1004;
+    private static final int REQ_FONT = 1005;
     private static final int REQ_STORAGE = 1003;
 
     static MainActivity self = null;
@@ -140,6 +141,17 @@ public class MainActivity extends Activity {
         }});
     }
 
+    /** 选字体文件（ttf/otf），复制到 cache 后回传路径 */
+    void pickFont() {
+        ui(new Runnable() { public void run() {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("*/*");
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            try { startActivityForResult(i, REQ_FONT); }
+            catch (Exception e) { emit("toast", "无法打开文件选择器"); }
+        }});
+    }
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (data == null || data.getData() == null) return;
@@ -184,6 +196,20 @@ public class MainActivity extends Activity {
         if (req == REQ_CONFIG && res == RESULT_OK) {
             String txt = bridge.readText(data.getData());
             emit("config", txt);
+            return;
+        }
+
+        if (req == REQ_FONT && res == RESULT_OK) {
+            final Uri uri = data.getData();
+            bg(new Runnable() { public void run() {
+                String path = copyToCache(uri, "picked-font.ttf");
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("path", path);
+                    o.put("ok", path.length() > 0);
+                    emit("fontpicked", o.toString());
+                } catch (Exception ignored) {}
+            }});
         }
     }
 

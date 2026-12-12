@@ -266,6 +266,20 @@
       </div>
       <p class="note">保存到 Download/ModRepo/font-store/{key|full}/&lt;时间戳&gt;/。完整备份体积较大，确认剩余空间充足。</p>
     </div>
+
+    <div class="glass card" style="margin-top:12px">
+      <div class="set-row">
+        <div class="set-l"><b>字体主题包制作</b><span class="lbl">导入 TTF/OTF，生成小米主题可导入的 MTZ</span></div>
+        <em class="ver" id="mtz-state">未选择</em>
+      </div>
+      <div class="md-row" style="margin-top:10px">
+        <button class="btn sm" id="mtz-pick">选择字体</button>
+        <button class="btn sm ghost" id="mtz-build">生成 MTZ</button>
+      </div>
+      <div id="mtz-info" class="note" style="margin-top:10px"></div>
+      <input class="inp" id="mtz-title" placeholder="主题名称（必填）" style="margin-top:8px">
+      <input class="inp" id="mtz-author" placeholder="作者（可留空）" style="margin-top:6px">
+    </div>
     <div id="font-out"></div>
   </section>
 
@@ -472,6 +486,7 @@
 <script src="js/installed.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/font.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

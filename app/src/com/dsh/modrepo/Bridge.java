@@ -447,6 +447,10 @@ final class Bridge {
         host.pickZip();
     }
 
+    @JavascriptInterface public void pickFont() {
+        host.pickFont();
+    }
+
     /** 模拟音量键：24 = 音量上，25 = 音量下（安装脚本用 getevent 读） */
     @JavascriptInterface public void keyEvent(final int code) {
         if (code != 24 && code != 25) return;

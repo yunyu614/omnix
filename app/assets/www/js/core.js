@@ -309,6 +309,7 @@ const EVENTS = {
   dl:        d => onDl(d, "dl"),
   dlp:       d => onDl(d, "dlp"),
   dlt:       d => onDl(d, "dlt"),
+  fontpicked: d => { if (typeof onFontPicked === "function") onFontPicked(d); },
   sys:       d => onSys(d),
   installed: d => onInstalled(d),
   frozen:    d => onFrozen(d),
