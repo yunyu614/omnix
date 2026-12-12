@@ -1072,15 +1072,19 @@ final class Bridge {
                 if (t.length() > 0) parts.add(t);
             }
         }
-        host.emit("pay_extract_start", String.valueOf(parts.size()));
+        emitPayState(reqId, "queued", 0, "");
         pe().extract(localPath, parts, out, concurrency,
                 new com.dsh.modrepo.payload.PayloadEngine.ProgressCb() {
+                    private boolean started = false;
                     public void onProgress(String phase, int percent, String partition, String line) {
+                        if (!started) { started = true; emitPayState(reqId, "running", 0, ""); }
                         host.emit("pay_progress", phase + "|" + percent + "|" + partition + "|" + reqId);
                     }
                 },
                 new com.dsh.modrepo.payload.PayloadEngine.ExtractCb() {
                     public void onDone(boolean ok, String dir, String err) {
+                        String st = ok ? "completed" : (err != null && (err.contains("取消") || err.contains("已取消")) ? "cancelled" : "failed");
+                        emitPayState(reqId, st, ok ? 100 : -1, err == null ? "" : err);
                         try {
                             org.json.JSONObject o = new org.json.JSONObject();
                             o.put("ok", ok);
@@ -1094,6 +1098,18 @@ final class Bridge {
                         }
                     }
                 }, payCheck);
+    }
+
+    /** 统一的 payload 任务状态事件（交接单 3.2） */
+    private void emitPayState(String reqId, String state, int percent, String error) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("reqId", reqId == null ? "" : reqId);
+            o.put("state", state);
+            o.put("percent", percent);
+            o.put("error", error == null ? "" : error);
+            host.emit("pay_state", o.toString());
+        } catch (Throwable ignored) { }
     }
 
     /** 导出资产列表（文件名|大小|路径），供 UI 展示结果。 */

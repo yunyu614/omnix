@@ -316,6 +316,7 @@ const EVENTS = {
   pay_extract_start: d => { if (typeof onPayExtractStart === "function") onPayExtractStart(d); },
   pay_progress: d => { if (typeof onPayProgress === "function") onPayProgress(d); },
   pay_done:   d => { if (typeof onPayDone === "function") onPayDone(d); },
+  pay_state:  d => { if (typeof onPayState === "function") onPayState(d); },
   probe_done: d => { if (typeof onProbeDone === "function") onProbeDone(d); },
   fwpicked:  d => { if (typeof onFwPicked === "function") onFwPicked(d); },
   fw_list:   d => { if (typeof onFwList === "function") onFwList(d); },

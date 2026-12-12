@@ -166,6 +166,21 @@
     $("pay-prog-bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
   };
 
+  window.onPayState = function (d) {
+    try {
+      var o = JSON.parse(d);
+      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;
+      var lbl = { queued: "排队中", running: "提取中", cancelling: "正在取消", cancelled: "已取消", failed: "失败", completed: "完成" };
+      var el = $("pay-prog-label");
+      if (el && o.state !== "running") el.textContent = (lbl[o.state] || o.state) + (o.error ? " · " + o.error : "");
+      if (o.state === "completed" || o.state === "failed" || o.state === "cancelled") {
+        P.running = false;
+        $("pay-cancel").style.display = "none";
+        $("pay-start").disabled = false;
+      }
+    } catch (e) { }
+  };
+
   window.onPayDone = function (d) {
     try { var j = JSON.parse(d); if (j.reqId && P.reqId && j.reqId !== P.reqId) return; } catch (e) { }
     P.running = false;
