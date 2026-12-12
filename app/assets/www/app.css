@@ -807,3 +807,11 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .stat{background:var(--glass2);border:1px solid var(--line);border-radius:13px;padding:10px 8px;text-align:center}
 .stat b{display:block;font-size:18px;font-weight:800;letter-spacing:-.5px;color:var(--acc1);line-height:1.1}
 .stat span{display:block;font-size:9.5px;color:var(--mut);margin-top:3px}
+
+/* 开关 */
+.switch{position:relative;display:inline-block;width:44px;height:26px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch i{position:absolute;inset:0;background:var(--glass2);border:1px solid var(--line);border-radius:13px;transition:.22s;cursor:pointer}
+.switch i::before{content:"";position:absolute;width:20px;height:20px;left:2px;top:2px;background:var(--txt);opacity:.55;border-radius:50%;transition:.22s}
+.switch input:checked+i{background:var(--acc1);border-color:var(--acc1)}
+.switch input:checked+i::before{transform:translateX(18px);background:#fff;opacity:1}

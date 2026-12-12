@@ -63,6 +63,13 @@ else
   fail "解包矩阵（见 build-logs/firmware-matrix.log）"
 fi
 
+echo "[7b] 工具入口与子页面审计"
+if node test/audit-tools.js > build-logs/audit-tools.log 2>&1; then
+  pass "14 个入口 + 18 个子页"
+else
+  fail "入口审计（见 build-logs/audit-tools.log）"
+fi
+
 echo "[8] APK 结构"
 if [ -f "$APK" ]; then
   apksigner verify "$APK" >/dev/null 2>&1 && pass "签名校验" || fail "签名校验"

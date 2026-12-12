@@ -103,6 +103,19 @@ function parseOrg(body) {
 
 /* ================= 来源筛选 ================= */
 
+/** 源是否启用（默认全开，存 cfg） */
+function srcEnabled(key) {
+  if (key === "all") return true;
+  try {
+    const v = A.cfgGet ? A.cfgGet("src." + key, "1") : "1";
+    return v !== "0";
+  } catch (e) { return true; }
+}
+function setSrcEnabled(key, on) {
+  if (key === "all") return;
+  try { if (A.cfgSet) A.cfgSet("src." + key, on ? "1" : "0"); } catch (e) { }
+}
+
 const SRC_LABELS = {
   all: "全部",
   ksu: "KernelSU 官方",
@@ -113,7 +126,10 @@ const SRC_LABELS = {
 };
 
 function srcKeysForTab() {
-  return S.tab === "mod" ? ["all", "ksu", "ksunext", "alt"] : ["all", "lsp", "xposed"];
+  const base = S.tab === "mod" ? ["all", "ksu", "ksunext", "alt"] : ["all", "lsp", "xposed"];
+  // all 永远在；其余按开关过滤（全关时退回 all，避免空列表）
+  const on = base.filter(k => k === "all" || srcEnabled(k));
+  return on.length > 1 ? on : ["all"];
 }
 
 /**
@@ -237,9 +253,9 @@ async function loadModTab(force) {
   if (!S.mod.length) $("mod-list").innerHTML = skeleton(5);
 
   const [a, b, c] = await Promise.all([
-    httpRetry(SRC.ksu.url).then(parseKsu).catch(() => []),
-    ghFile(SRC.ksunext.repo, SRC.ksunext.path).then(parseModulesJson).catch(() => []),
-    ghFile(SRC.alt.repo, SRC.alt.path).then(parseAlt).catch(() => [])
+    srcEnabled("ksu") ? httpRetry(SRC.ksu.url).then(parseKsu).catch(() => []) : Promise.resolve([]),
+    srcEnabled("ksunext") ? ghFile(SRC.ksunext.repo, SRC.ksunext.path).then(parseModulesJson).catch(() => []) : Promise.resolve([]),
+    srcEnabled("alt") ? ghFile(SRC.alt.repo, SRC.alt.path).then(parseAlt).catch(() => []) : Promise.resolve([])
   ]);
   const merged = [].concat(a, b, c);
   if (merged.length) { S.mod = merged; cacheSet(CACHE_MOD, merged); }
@@ -780,3 +796,43 @@ $$("#seg-tab button").forEach(b => {
   };
 });
 $("more-btn").onclick = () => loadLspTab(false, true);
+
+/* ================= 候选来源页 ================= */
+
+const SRC_META = [
+  { key: "ksu",     name: "KernelSU 官方",  kind: "mod", desc: "官方模块仓库（HTML 索引）" },
+  { key: "ksunext", name: "KernelSU-Next", kind: "mod", desc: "GitHub modules.json" },
+  { key: "alt",     name: "Magisk Alt",     kind: "mod", desc: "社区聚合列表" },
+  { key: "lsp",     name: "LSPosed 官方",   kind: "lsp", desc: "LSPosed 模块索引（分页）" },
+  { key: "xposed",  name: "Xposed 组织",    kind: "lsp", desc: "Xposed Modules 组织" }
+];
+
+(function bindSrcCand() {
+  document.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("src-cand-btn");
+    if (b) b.onclick = function () {
+      openSub("src", "候选来源", "选择要收录的模块源");
+      renderSrcCand();
+    };
+  });
+})();
+
+function renderSrcCand() {
+  const box = $("src-cand-list");
+  if (!box) return;
+  const counts = { mod: S.mod.length, lsp: S.lsp.length };
+  box.innerHTML = SRC_META.map(m => {
+    const on = srcEnabled(m.key);
+    return `<div class="set-row" style="padding:10px 0">
+      <div class="set-l"><b>${esc(m.name)}</b><span class="lbl">${esc(m.desc)}</span></div>
+      <label class="switch"><input type="checkbox" data-src-key="${m.key}"${on ? " checked" : ""}><i></i></label>
+    </div>`;
+  }).join("") + '<div class="note" style="margin-top:8px">关闭后回到模块页下拉刷新才会生效。</div>';
+
+  box.querySelectorAll("input[data-src-key]").forEach(cb => {
+    cb.onchange = () => {
+      setSrcEnabled(cb.dataset.srcKey, cb.checked);
+      toast(cb.checked ? "已启用" : "已关闭");
+    };
+  });
+}

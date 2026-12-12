@@ -129,6 +129,7 @@
     <div class="srcseg" id="seg-tab">
       <button data-v="mod" class="on">模块</button>
       <button data-v="lsp">LSP 模块</button>
+      <button id="src-cand-btn" style="flex:0 0 auto;padding:8px 12px">来源 ▾</button>
     </div>
     <div id="upd-box"></div>
     <div class="searchbar">
@@ -261,6 +262,17 @@
   </section>
 
   <!-- 镜像分区 -->
+
+  <section class="page" id="p-src">
+    <div class="glass hero-card">
+      <div class="hero-label">OMNIX / SOURCE CANDIDATES</div>
+      <div class="hero-title">候选来源</div>
+      <div class="hero-sub">选择要收录哪些模块源；关闭的源不会被加载</div>
+    </div>
+    <div class="card">
+      <div id="src-cand-list" class="note">读取中…</div>
+    </div>
+  </section>
 
   <section class="page" id="p-payload">
     <div class="bar"><h2>ROM 分区提取</h2></div>
