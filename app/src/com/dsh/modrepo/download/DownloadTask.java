@@ -26,6 +26,9 @@ public class DownloadTask {
     public String targetPath;
     public String fileName;
     public String source;          // 来源标识（repo/tools/rom/manual）
+    public String artifactType;    // apk/root_module_zip/rom_ota_zip/...（下载后确定）
+    public String postAction;      // none/install_apk/install_module/... 默认 none
+    public String typeDetail;      // 判定依据，给 UI 显示
     public String sha256Expected;  // 可信摘要，没有就是 null
 
     public long totalBytes = -1;
@@ -72,6 +75,9 @@ public class DownloadTask {
             o.put("path", targetPath);
             o.put("name", fileName);
             o.put("source", source);
+            o.put("artifactType", artifactType == null ? "" : artifactType);
+            o.put("postAction", postAction == null ? Artifact.POST_NONE : postAction);
+            o.put("typeDetail", typeDetail == null ? "" : typeDetail);
             o.put("state", state);
             o.put("total", totalBytes);
             o.put("done", downloadedBytes);

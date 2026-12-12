@@ -13,12 +13,25 @@ KEY_ALIAS=${KEY_ALIAS:-omnix}
 OUT=out/Omnix.apk
 
 [ -f "$ANDROID_JAR" ] || { echo "缺少 $ANDROID_JAR（Android SDK 的 android.jar）"; exit 1; }
+[ -f "$D8_JAR" ] || { echo "缺少 $D8_JAR（R8/D8 jar）"; exit 1; }
+
+# 记录构建环境，便于复现
+HOST_ARCH=$(uname -m)
+echo "host-arch: $HOST_ARCH"
+for b in aapt zipalign apksigner; do
+  command -v "$b" >/dev/null 2>&1 || { echo "缺少构建工具：$b"; exit 1; }
+done
+echo "aapt: $(aapt version 2>/dev/null | head -1)"
+echo "javac: $(javac -version 2>&1)"
+echo "android.jar sha256: $(sha256sum "$ANDROID_JAR" | cut -d' ' -f1)"
+echo "r8.jar sha256: $(sha256sum "$D8_JAR" | cut -d' ' -f1)"
 
 rm -rf build && mkdir -p build/classes build/dex out keystore
 
 echo "[1/5] javac"
 find app/src -name '*.java' > build/sources.txt
-javac -source 8 -target 8 -nowarn -encoding UTF-8 \
+# -parameters：R8/D8 解析 class 参数元数据时需要，缺失时部分版本会抛内部 NPE
+javac -source 8 -target 8 -parameters -nowarn -encoding UTF-8 \
   -classpath "$ANDROID_JAR" -d build/classes @build/sources.txt
 
 echo "[2/5] d8"

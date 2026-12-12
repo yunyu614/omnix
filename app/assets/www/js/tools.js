@@ -655,23 +655,27 @@ function renderDl() {
 
   const hist = $("dl-history");
   if (hist) {
-    hist.innerHTML = S.dlHist.length ? S.dlHist.map((h, i) => `
+    hist.innerHTML = S.dlHist.length ? S.dlHist.map((h, i) => {
+      const act = actionOf(h);
+      return `
       <div class="glass mod-row">
         <div class="mm">
-          <div class="mn">${esc(h.name)}</div>
+          <div class="mn">${esc(h.name)}${h.type ? ' <span class="tag">' + esc(typeLabel(h.type)) + '</span>' : ""}</div>
           <div class="mr">${esc(h.path)}</div>
-          <div class="mr">${fmtBytes(h.size || 0)} · ${esc(h.time || "")}${h.ok === false ? " · 失败" : ""}</div>
+          <div class="mr">${fmtBytes(h.size || 0)} · ${esc(h.time || "")}${h.ok === false ? " · 失败" : ""}${h.typeDetail ? " · " + esc(h.typeDetail) : ""}</div>
         </div>
         <div class="acts">
-          <button class="ico-btn" data-inst="${i}">安装</button>
+          ${act ? `<button class="ico-btn" data-act="${i}">${esc(act.label)}</button>` : ""}
           <button class="ico-btn" data-delh="${i}">✕</button>
         </div>
-      </div>`).join("") : emptyCard("暂无历史");
+      </div>`;
+    }).join("") : emptyCard("暂无历史");
 
-    hist.querySelectorAll("[data-inst]").forEach(b => {
+    hist.querySelectorAll("[data-act]").forEach(b => {
       b.onclick = () => {
-        const h = S.dlHist[+b.dataset.inst];
-        askInstall(h.path, h.name);
+        const h = S.dlHist[+b.dataset.act];
+        const act = actionOf(h);
+        if (act) act.fn(h);
       };
     });
     hist.querySelectorAll("[data-delh]").forEach(b => {
@@ -714,13 +718,15 @@ function onDl(d, ev) {
       const name = (d.path || "").split("/").pop();
       S.dlHist.unshift({
         name: name, path: d.path, size: Number(d.total) || 0,
-        time: timeLabel(Date.now()), ok: true
+        time: timeLabel(Date.now()), ok: true,
+        type: d.artifactType || "", post: d.postAction || "none",
+        typeDetail: d.typeDetail || ""
       });
       saveHist(); renderDl(); refreshLocal();
       const w = dlWaiters.get(d.id);
       dlWaiters.delete(d.id);
-      if (w) w({ ok: true, path: d.path });
-      else askInstall(d.path, name);
+      if (w) w({ ok: true, path: d.path, type: d.artifactType, post: d.postAction });
+      else toast("下载完成：" + name + " · " + (d.typeDetail || "仅保存"));
     } else if (d.state === "failed") {
       delete S.dlAct[d.id];
       toast("下载失败：" + (d.error || "未知"));
@@ -750,7 +756,7 @@ function onDl(d, ev) {
     });
     saveHist(); renderDl(); refreshLocal();
     if (w) w({ ok: true, path: d.path });
-    else askInstall(d.path, name);
+    else toast("下载完成：" + name);
   } else {
     toast("下载失败：" + (d.err || "未知"));
     if (w) w({ ok: false, err: d.err });
@@ -831,13 +837,65 @@ function onInstallDone(d) {
 
 /* ================= 安装 / 刷入 ================= */
 
+/* 下载产物类型 → 可执行动作。返回 null 表示只保存，不提供动作按钮。 */
+function typeLabel(t) {
+  const M = {
+    apk: "应用", split_apk: "拆分包", lsposed_plugin_apk: "LSP 插件",
+    root_module_zip: "Root 模块", lsposed_framework_zip: "LSP 框架",
+    rom_ota_zip: "OTA", fastboot_rom: "Fastboot", payload_bin: "payload",
+    partition_image: "镜像", mtz: "主题包", generic: "普通文件"
+  };
+  return M[t] || t || "未知";
+}
+
+function actionOf(h) {
+  const t = h.type || "";
+  if (t === "apk" || t === "split_apk" || t === "lsposed_plugin_apk") {
+    return { label: "安装", fn: x => askInstall(x.path, x.name) };
+  }
+  if (t === "root_module_zip" || t === "lsposed_framework_zip") {
+    return { label: "装为模块", fn: x => askInstall(x.path, x.name) };
+  }
+  if (t === "rom_ota_zip" || t === "payload_bin") {
+    return { label: "提取分区", fn: x => {
+      go("tools");
+      openSub("payload", "ROM 分区提取", "只读提取，不刷写");
+      const el = document.getElementById("pay-url");
+      if (el && /^https?:/i.test(x.path)) el.value = x.path;
+      toast("已打开分区提取，本地文件请点「选择文件」");
+    }};
+  }
+  if (t === "partition_image") {
+    return { label: "查看", fn: x => showSheet("镜像文件", x.name + "\n" + x.path + "\n\n不会自动刷写。", [{ label: "好", pri: true, fn: closeSheet }]) };
+  }
+  if (t === "mtz") {
+    return { label: "说明", fn: x => showSheet("主题包", x.name + "\n" + x.path + "\n\n在系统主题商店手动导入。", [{ label: "好", pri: true, fn: closeSheet }]) };
+  }
+  return null;
+}
+
 function askInstall(path, name) {
-  const isApk = /\.apk$/i.test(name);
-  showSheet(isApk ? "下载完成 · 安装应用" : "下载完成 · 刷入模块",
-    `文件：${name}\n保存路径：${path}\n\n`
-    + (isApk ? "将执行 pm install -r 安装该应用。" : "将调用 ksud / magisk 刷入该模块，需要 root。"),
+  // 用真实文件判定，不看扩展名（交接单 4.1 第 4 条）
+  let info = { type: "generic", postAction: "none", detail: "", hint: "" };
+  try { info = JSON.parse(A.artifactOf ? A.artifactOf(path) : "{}") || info; } catch (e) {}
+
+  const t = info.type;
+  const isApk = t === "apk" || t === "split_apk" || t === "lsposed_plugin_apk";
+  const isModule = t === "root_module_zip" || t === "lsposed_framework_zip";
+
+  if (!isApk && !isModule) {
+    showSheet("这个文件不是安装包",
+      `文件：${name}\n类型：${typeLabel(t)}\n依据：${info.detail || "无法识别"}\n\n`
+      + "只会保存，不会安装或刷入。需要安装请确认文件确实是 APK 或 Root 模块 ZIP。",
+      [{ label: "好", pri: true, fn: closeSheet }]);
+    return;
+  }
+
+  showSheet(isApk ? "安装应用" : "安装为 Root 模块",
+    `文件：${name}\n类型：${typeLabel(t)}\n路径：${path}\n\n`
+    + (isApk ? "将通过系统 PackageInstaller 安装。" : "将调用 Root 管理器的模块安装接口，需要 Root。"),
     [
-      { label: isApk ? "立即安装" : "立即刷入", pri: true, fn: () => {
+      { label: isApk ? "开始安装" : "开始刷入", pri: true, fn: () => {
           closeSheet();
           if (isApk) {
             showSheet("正在安装…", path, []);
@@ -847,9 +905,10 @@ function askInstall(path, name) {
             A.installZip(path);
           }
       }},
-      { label: "稍后", fn: closeSheet }
+      { label: "取消", fn: closeSheet }
     ]);
 }
+
 
 let installWaiter = null;
 

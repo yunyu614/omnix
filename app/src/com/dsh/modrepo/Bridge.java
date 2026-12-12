@@ -238,18 +238,46 @@ final class Bridge {
      * 返回 taskId（同步），进度通过 dlp 事件推送，状态通过 dlt 事件推送。
      */
     @JavascriptInterface public String fetchFile(final String id, final String url, final String name) {
-        if (name == null || name.contains("/") || name.contains("..")) {
+        return fetchFile(id, url, name, "manual");
+    }
+
+    /**
+     * 提交下载任务。
+     *
+     * @param source 来源标识（repo/tools/rom/manual），只用于统计和 UI 分组，
+     *               不决定任何后续动作。类型由 Artifact 判定。
+     */
+    @JavascriptInterface public String fetchFile(final String id, final String url, final String name, final String source) {
+        if (name == null || name.trim().isEmpty() || name.contains("/") || name.contains("..")) {
             emitDl(id, false, "文件名非法", "", 0);
             return "";
         }
         File dir = new File(DL_DIR);
         dir.mkdirs();
         File dest = new File(dir, name);
-        com.dsh.modrepo.download.DownloadTask t = engine().enqueue(url, dest, name, "repo");
-        // 用外部传入的 id 做 UI 关联，任务内部 id 另存
+        com.dsh.modrepo.download.DownloadTask t = engine().enqueue(url, dest, name,
+                source == null || source.isEmpty() ? "manual" : source);
         engine().start(t.id);
         emitDl(id, true, "", dest.getAbsolutePath(), 0);
         return t.id;
+    }
+
+    /** 对已存在的本地文件做类型识别（不下载、不安装） */
+    @JavascriptInterface public String artifactOf(String path) {
+        try {
+            File f = new File(path);
+            com.dsh.modrepo.download.Artifact a =
+                    com.dsh.modrepo.download.Artifact.inspect(f, f.getName(), "");
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("type", a.type);
+            o.put("postAction", a.postAction);
+            o.put("detail", a.detail);
+            o.put("certain", a.certain);
+            o.put("hint", com.dsh.modrepo.download.Artifact.actionHint(a.type));
+            return o.toString();
+        } catch (Throwable e) {
+            return "{\"type\":\"generic\",\"postAction\":\"none\",\"detail\":\"识别失败\",\"certain\":false,\"hint\":\"仅保存\"}";
+        }
     }
 
     /** 下载任务列表（全部） */

@@ -93,6 +93,10 @@ public class DownloadEngine {
         t.targetPath = target == null ? new File(baseDir, name).getAbsolutePath() : target.getAbsolutePath();
         t.fileName = name;
         t.source = source == null ? "manual" : source;
+        Artifact pre = Artifact.fromName(name, url);
+        t.artifactType = pre.type;
+        t.postAction = pre.postAction;
+        t.typeDetail = pre.detail;
         t.threadCount = Math.max(1, Math.min(16, maxThreads));
         t.state = DownloadTask.WAITING;
         t.startedAt = System.currentTimeMillis();
@@ -166,6 +170,13 @@ public class DownloadEngine {
             emitState(t);
             String v = DownloadVerifier.verify(dest, t.totalBytes, t.sha256Expected);
             if (v != null) { fail(t, v); return; }
+
+            // 下载完成后用真实文件精判类型（ZIP 中央目录 / 魔数），
+            // 覆盖下载前按扩展名的粗判。postAction 仍只表示"可以做什么"，不自动执行。
+            Artifact real = Artifact.inspect(dest, t.fileName, t.url);
+            t.artifactType = real.type;
+            t.postAction = real.postAction;
+            t.typeDetail = real.detail + (real.certain ? "" : "（未确认）");
 
             t.state = DownloadTask.DONE;
             t.downloadedBytes = t.totalBytes;

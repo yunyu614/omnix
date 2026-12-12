@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Omnix 静态检查 + 产物校验
+# 用法： bash test/check.sh [apk路径]
+set -uo pipefail
+cd "$(dirname "$0")/.."
+APK=${1:-out/Omnix.apk}
+FAIL=0
+pass() { echo "  PASS  $1"; }
+fail() { echo "  FAIL  $1"; FAIL=$((FAIL+1)); }
+
+echo "[1] JS 语法"
+for f in app/assets/www/js/*.js; do
+  if node --check "$f" 2>/dev/null; then pass "$f"; else fail "$f"; fi
+done
+
+echo "[2] 禁止 Java lambda / 方法引用（no-desugaring）"
+LAM=$(grep -rn --include="*.java" -E '(\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)\s*->|::' app/src 2>/dev/null | grep -v '^\s*//' | wc -l)
+[ "$LAM" -eq 0 ] && pass "无 lambda/方法引用" || fail "发现 $LAM 处 lambda/方法引用"
+
+echo "[3] 危险默认动作"
+AUTO=$(grep -rn "else askInstall" app/assets/www/js 2>/dev/null | wc -l)
+[ "$AUTO" -eq 0 ] && pass "下载完成不自动安装" || fail "仍有 $AUTO 处自动安装"
+
+# 只检查 onDl（下载完成事件处理）里是否直接刷入，合法入口 askInstall/flashZip 不在此范围
+AUTOFLASH=$(awk '/^function onDl\(/,/^}/' app/assets/www/js/tools.js 2>/dev/null | grep -c "installZip\|installApk")
+[ "$AUTOFLASH" -eq 0 ] && pass "onDl 无隐式安装/刷入" || fail "onDl 内仍有 $AUTOFLASH 处安装调用"
+
+echo "[4] Shell 语法"
+for f in build.sh test/*.sh; do
+  [ -f "$f" ] || continue
+  if bash -n "$f" 2>/dev/null; then pass "$f"; else fail "$f"; fi
+done
+
+echo "[5] 下载产物类型矩阵"
+mkdir -p build/test
+if javac -source 8 -target 8 -nowarn -d build/test -cp build/classes test/ArtifactMatrix.java 2>/dev/null \
+   && java -cp build/classes:build/test ArtifactMatrix > build-logs/artifact-matrix.log 2>&1; then
+  pass "类型矩阵 8 项"
+else
+  fail "类型矩阵（见 build-logs/artifact-matrix.log）"
+fi
+
+echo "[6] APK 结构"
+if [ -f "$APK" ]; then
+  apksigner verify "$APK" >/dev/null 2>&1 && pass "签名校验" || fail "签名校验"
+  unzip -t "$APK" >/dev/null 2>&1 && pass "ZIP 完整性" || fail "ZIP 完整性"
+  LIST=$(unzip -l "$APK")
+  echo "$LIST" | grep -q "classes.dex" && pass "classes.dex 存在" || fail "classes.dex 缺失"
+  echo "$LIST" | grep -q "AndroidManifest.xml" && pass "Manifest 存在" || fail "Manifest 缺失"
+  if echo "$LIST" | grep -q "lib/arm64-v8a/libpayload_dumper.so"; then
+    pass "payload 引擎已打包"
+  else
+    echo "  WARN  payload 引擎未打包（lite 构建可忽略）"
+  fi
+  echo "  SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+else
+  fail "APK 不存在：$APK"
+fi
+
+echo
+if [ "$FAIL" -eq 0 ]; then echo "全部通过"; exit 0; else echo "失败 $FAIL 项"; exit 1; fi

@@ -187,8 +187,10 @@ public class PayloadEngine {
                 cmd.add("extract");
                 cmd.add("-o");
                 cmd.add(outDir.getAbsolutePath());
-                cmd.add("-c");
+                // 注意：该 CLI 没有 -c，并发参数是 --cpu-count
+                cmd.add("--cpu-count");
                 cmd.add(String.valueOf(Math.max(1, Math.min(concurrency, 8))));
+                cmd.add("--verify");
                 if (partitions != null && !partitions.isEmpty()) {
                     cmd.add("-p");
                     cmd.add(join(partitions, ","));
@@ -197,6 +199,18 @@ public class PayloadEngine {
                 final Proc[] ref = new Proc[1];
                 proc = new Proc(cmd, cancel);
                 ref[0] = proc;
+                final ProgressCb fcb = cb;
+                proc.lineCb = new Proc.LineSink() {
+                    public void on(String line) {
+                        if (fcb == null || line == null || line.isEmpty()) return;
+                        int pct = -1;
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3})\\s*%").matcher(line);
+                        if (m.find()) { try { pct = Integer.parseInt(m.group(1)); } catch (Throwable ignored) { } }
+                        final int fp = pct;
+                        final String fl = line.length() > 160 ? line.substring(0, 160) : line;
+                        main.post(new Runnable() { public void run() { fcb.onProgress("extract", fp, "", fl); } });
+                    }
+                };
                 proc.start();
                 final Proc fproc = proc;
                 proc.pump(new Runnable() { public void run() {
@@ -328,7 +342,9 @@ public class PayloadEngine {
         private final StringBuilder out = new StringBuilder();
         private final StringBuilder err = new StringBuilder();
         private final AtomicBoolean killed = new AtomicBoolean(false);
-        // 保留字段但不再用 lambda 赋值
+
+        interface LineSink { void on(String line); }
+        LineSink lineCb;
 
         Proc(List<String> cmd, CancelCheck cancel) {
             this.pb = new ProcessBuilder(cmd);
@@ -365,7 +381,7 @@ public class PayloadEngine {
                 String line;
                 while ((line = r.readLine()) != null) {
                     sink.append(line).append('\n');
-                    if (false) { }
+                    if (lineCb != null) { final String l = line; lineCb.on(l); }
                 }
             } catch (Throwable ignored) { }
         }
@@ -378,7 +394,42 @@ public class PayloadEngine {
         void kill() {
             if (!killed.compareAndSet(false, true)) return;
             try { p.destroy(); } catch (Throwable ignored) { }
+            try {
+                // 递归杀掉子进程树（payload-dumper 可能 fork 解压 worker）
+                killTree(pidOf(p));
+            } catch (Throwable ignored) { }
             try { p.destroyForcibly(); } catch (Throwable ignored) { }
+        }
+
+        private static int pidOf(Process proc) {
+            try {
+                java.lang.reflect.Field f = proc.getClass().getDeclaredField("pid");
+                f.setAccessible(true);
+                return f.getInt(proc);
+            } catch (Throwable t) {
+                return -1;
+            }
+        }
+
+        private static void killTree(int pid) {
+            if (pid <= 0) return;
+            // 先杀子进程，再杀自己
+            File dir = new File("/proc/" + pid + "/task");
+            File[] tasks = dir.listFiles();
+            if (tasks != null) {
+                for (File t : tasks) {
+                    File ch = new File(t, "children");
+                    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(ch))) {
+                        String line = r.readLine();
+                        if (line == null || line.trim().isEmpty()) continue;
+                        for (String c : line.trim().split("\\s+")) {
+                            try { killTree(Integer.parseInt(c)); } catch (Throwable ignored) { }
+                        }
+                    } catch (Throwable ignored) { }
+                }
+            }
+            try { Runtime.getRuntime().exec(new String[]{"kill", "-9", String.valueOf(pid)}).waitFor(); }
+            catch (Throwable ignored) { }
         }
         String out() { return out.toString(); }
         String stderr() { return err.toString(); }
