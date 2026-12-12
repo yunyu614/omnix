@@ -1,0 +1,189 @@
+/* ROM / OTA 分区提取（只读，不刷写）
+ * 依赖 Bridge: payloadPick / payloadList / payloadExtract / payloadCancel / payloadReady
+ * 事件: otapicked / pay_list / pay_extract_start / pay_progress / pay_done
+ */
+(function () {
+  var P = {
+    uri: "", local: "", parts: [], picked: {}, conc: 4, running: false,
+    outDir: ""
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function human(b) {
+    if (!b || b < 0) return "—";
+    if (b < 1024) return b + " B";
+    var k = b / 1024;
+    if (k < 1024) return k.toFixed(1) + " KB";
+    var m = k / 1024;
+    if (m < 1024) return m.toFixed(1) + " MB";
+    return (m / 1024).toFixed(2) + " GB";
+  }
+
+  function renderParts() {
+    var box = $("pay-parts");
+    if (!box) return;
+    if (!P.parts.length) { box.innerHTML = '<div class="note">没有分区</div>'; return; }
+    var html = "";
+    for (var i = 0; i < P.parts.length; i++) {
+      var p = P.parts[i];
+      var on = !!P.picked[p.name];
+      var tag = p.supported ? "" : ' <span class="tag bad">不支持</span>';
+      if (p.needsOld) tag += ' <span class="tag warn">需旧镜像</span>';
+      html += '<label class="row chk"><input type="checkbox" data-p="' + esc(p.name) + '"' + (on ? " checked" : "") + '>' +
+        '<span class="grow"><b>' + esc(p.name) + '</b><small>' + human(p.size) + ' · ' + esc(p.op) + tag + '</small></span></label>';
+    }
+    box.innerHTML = html;
+    var cbs = box.querySelectorAll("input[data-p]");
+    for (var j = 0; j < cbs.length; j++) {
+      cbs[j].addEventListener("change", function () {
+        var n = this.getAttribute("data-p");
+        if (this.checked) P.picked[n] = 1; else delete P.picked[n];
+      });
+    }
+    $("pay-parts-card").style.display = "";
+  }
+
+  function renderInfo(d) {
+    var box = $("pay-info");
+    if (!box) return;
+    if (!d) { box.style.display = "none"; return; }
+    var h = '<div class="set-row"><b>文件信息</b></div>';
+    h += '<div class="note">来源：' + esc(d.local || P.uri) + '</div>';
+    if (d.device) h += '<div class="note">设备：' + esc(d.device) + '</div>';
+    if (d.version) h += '<div class="note">版本：' + esc(d.version) + '</div>';
+    h += '<div class="note">分区数：' + (d.parts ? d.parts.length : 0) + '</div>';
+    box.innerHTML = h;
+    box.style.display = "";
+  }
+
+  function showResult(r) {
+    var box = $("pay-result");
+    if (!box) return;
+    box.style.display = "";
+    var h = '<div class="set-row"><b>' + (r.ok ? "提取完成" : "提取失败") + '</b></div>';
+    if (!r.ok) {
+      h += '<div class="note bad">' + esc(r.error || "未知错误") + '</div>';
+      box.innerHTML = h;
+      return;
+    }
+    h += '<div class="note">输出：' + esc(r.dir) + '</div>';
+    var fs = r.files || [];
+    if (!fs.length) {
+      h += '<div class="note">目录为空（取消或未写入）</div>';
+    } else {
+      for (var i = 0; i < fs.length; i++) {
+        var f = fs[i];
+        h += '<div class="row"><span class="grow"><b>' + esc(f.name) + '</b><small>' + human(f.size) +
+          '<br><span class="mono">' + esc(f.sha256 || "") + '</span></small></span></div>';
+      }
+    }
+    box.innerHTML = h;
+  }
+
+  // ---- 事件 ----
+
+  window.onOtaPicked = function (d) {
+    try {
+      var o = JSON.parse(d);
+      P.uri = o.uri || "";
+      $("pay-src-label").textContent = P.uri || "未选择";
+      $("pay-parse").style.display = "";
+      $("pay-info").style.display = "none";
+      $("pay-parts-card").style.display = "none";
+      $("pay-result").style.display = "none";
+    } catch (e) { }
+  };
+
+  window.onPayList = function (d) {
+    try {
+      var o = JSON.parse(d);
+      if (!o.ok) {
+        renderInfo({ local: P.uri, parts: [] });
+        $("pay-result").style.display = "";
+        $("pay-result").innerHTML = '<div class="note bad">解析失败：' + esc(o.error) + '</div>';
+        return;
+      }
+      P.local = o.local || "";
+      P.parts = o.partitions || [];
+      P.picked = {};
+      for (var i = 0; i < P.parts.length; i++) if (P.parts[i].supported && !P.parts[i].needsOld) P.picked[P.parts[i].name] = 1;
+      renderInfo({ local: P.local, device: o.device, version: o.version, parts: P.parts });
+      renderParts();
+      $("pay-out-card").style.display = "";
+      $("pay-out-label").textContent = "files/payload/" + Date.now();
+      $("pay-conc-label").textContent = P.conc;
+    } catch (e) { }
+  };
+
+  window.onPayExtractStart = function () {
+    P.running = true;
+    $("pay-prog-card").style.display = "";
+    $("pay-cancel").style.display = "";
+    $("pay-start").disabled = true;
+  };
+
+  window.onPayProgress = function (d) {
+    var p = String(d || "").split("|");
+    var pct = parseInt(p[1], 10) || 0;
+    $("pay-prog-label").textContent = pct + "%" + (p[2] ? " · " + p[2] : "");
+    $("pay-prog-bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+  };
+
+  window.onPayDone = function (d) {
+    P.running = false;
+    $("pay-cancel").style.display = "none";
+    $("pay-start").disabled = false;
+    try { showResult(JSON.parse(d)); } catch (e) { }
+  };
+
+  // ---- 绑定 ----
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var pk = $("pay-pick"), ps = $("pay-parse"), st = $("pay-start"), cc = $("pay-cancel");
+    var pu = $("pay-parse-url");
+    if (pu) pu.addEventListener("click", function () {
+      var u = ($("pay-url") && $("pay-url").value || "").trim();
+      if (!/^https?:\/\//i.test(u)) { alert("先填 http(s) 直链"); return; }
+      P.uri = u; P.local = u;
+      $("pay-src-label").textContent = u;
+      $("pay-result").style.display = "none";
+      $("pay-info").style.display = "";
+      $("pay-info").innerHTML = '<div class="note">读取远程目录中…（按需分块，不整包下载）</div>';
+      if (window.Android) Android.payloadList(u);
+    });
+    if (pk) pk.addEventListener("click", function () { if (window.Android) Android.payloadPick(); });
+    if (ps) ps.addEventListener("click", function () {
+      if (!P.uri) return;
+      $("pay-result").style.display = "none";
+      $("pay-info").style.display = "";
+      $("pay-info").innerHTML = '<div class="note">解析中…</div>';
+      if (window.Android) Android.payloadList(P.uri);
+    });
+    if (st) st.addEventListener("click", function () {
+      if (!P.local) return;
+      var names = [];
+      for (var k in P.picked) if (P.picked[k]) names.push(k);
+      if (!names.length) { alert("至少选一个分区"); return; }
+      var total = 0;
+      for (var i = 0; i < P.parts.length; i++) if (P.picked[P.parts[i].name]) total += P.parts[i].size;
+      if (!confirm("将提取 " + names.length + " 个分区，约 " + human(total) + "\n\n只读操作，不会修改手机分区。继续？")) return;
+      var base = "/storage/emulated/0/Download/ModRepo/payload/" + Date.now();
+      P.outDir = base;
+      if (window.Android) Android.payloadExtract(P.local, names.join(","), base, P.conc);
+    });
+    if (cc) cc.addEventListener("click", function () { if (window.Android) Android.payloadCancel(); });
+
+    var sel = $("pay-selall"), non = $("pay-selnone");
+    if (sel) sel.addEventListener("click", function () {
+      P.picked = {};
+      for (var i = 0; i < P.parts.length; i++) if (P.parts[i].supported && !P.parts[i].needsOld) P.picked[P.parts[i].name] = 1;
+      renderParts();
+    });
+    if (non) non.addEventListener("click", function () { P.picked = {}; renderParts(); });
+
+    var mi = $("pay-conc-minus"), pl = $("pay-conc-plus");
+    if (mi) mi.addEventListener("click", function () { P.conc = Math.max(1, P.conc - 1); $("pay-conc-label").textContent = P.conc; });
+    if (pl) pl.addEventListener("click", function () { P.conc = Math.min(8, P.conc + 1); $("pay-conc-label").textContent = P.conc; });
+  });
+})();

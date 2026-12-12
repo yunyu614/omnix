@@ -202,36 +202,69 @@ final class Bridge {
     }
 
     /** 下载到 Download/ModRepo/name，进度推 dlp */
-    @JavascriptInterface public void fetchFile(final String id, final String url, final String name) {
+    /** 统一多线程下载引擎（懒加载） */
+    private com.dsh.modrepo.download.DownloadEngine dlEngine;
+
+    private synchronized com.dsh.modrepo.download.DownloadEngine engine() {
+        if (dlEngine == null) {
+            dlEngine = new com.dsh.modrepo.download.DownloadEngine(
+                    new File(host.getFilesDir(), "dl"),
+                    new com.dsh.modrepo.download.DownloadEngine.Listener() {
+                        public void onProgress(com.dsh.modrepo.download.DownloadTask t) {
+                            try {
+                                JSONObject o = new JSONObject();
+                                o.put("id", t.id);
+                                o.put("done", t.downloadedBytes);
+                                o.put("total", t.totalBytes);
+                                o.put("speed", t.speedBytesPerSec);
+                                o.put("threads", t.threadCount);
+                                host.emit("dlp", o.toString());
+                            } catch (Exception ignored) {}
+                        }
+                        public void onState(com.dsh.modrepo.download.DownloadTask t) {
+                            try {
+                                JSONObject o = t.toJson();
+                                host.emit("dlt", o.toString());
+                            } catch (Exception ignored) {}
+                        }
+                    });
+        }
+        return dlEngine;
+    }
+
+    /**
+     * 下载文件 —— 走统一多线程引擎，不再用 Net.download。
+     *
+     * 返回 taskId（同步），进度通过 dlp 事件推送，状态通过 dlt 事件推送。
+     */
+    @JavascriptInterface public String fetchFile(final String id, final String url, final String name) {
         if (name == null || name.contains("/") || name.contains("..")) {
             emitDl(id, false, "文件名非法", "", 0);
-            return;
+            return "";
         }
-        host.bg(new Runnable() { public void run() {
-            File dir = new File(DL_DIR);
-            dir.mkdirs();
-            final File dest = new File(dir, name);
-            String r = Net.download(url, dest, new Net.Progress() {
-                public void on(long done, long total) {
-                    try {
-                        JSONObject o = new JSONObject();
-                        o.put("id", id);
-                        o.put("done", done);
-                        o.put("total", total);
-                        host.emit("dlp", o.toString());
-                    } catch (Exception ignored) {}
-                }
-            });
-            if (r.startsWith("ok")) {
-                String[] p = r.split("\u0001");
-                emitDl(id, true, "", p.length > 1 ? p[1] : dest.getAbsolutePath(),
-                        p.length > 2 ? parseLong(p[2]) : dest.length());
-            } else {
-                String[] p = r.split("\u0001");
-                emitDl(id, false, p.length > 1 ? p[1] : "下载失败", "", 0);
-            }
-        }});
+        File dir = new File(DL_DIR);
+        dir.mkdirs();
+        File dest = new File(dir, name);
+        com.dsh.modrepo.download.DownloadTask t = engine().enqueue(url, dest, name, "repo");
+        // 用外部传入的 id 做 UI 关联，任务内部 id 另存
+        engine().start(t.id);
+        emitDl(id, true, "", dest.getAbsolutePath(), 0);
+        return t.id;
     }
+
+    /** 下载任务列表（全部） */
+    @JavascriptInterface public String downloadList() {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (com.dsh.modrepo.download.DownloadTask t : engine().getAll()) {
+            arr.put(t.toJson());
+        }
+        return arr.toString();
+    }
+
+    @JavascriptInterface public void downloadPause(String taskId) { engine().pause(taskId); }
+    @JavascriptInterface public void downloadResume(String taskId) { engine().resume(taskId); }
+    @JavascriptInterface public void downloadCancel(String taskId) { engine().cancel(taskId); }
+    @JavascriptInterface public void downloadThreads(int n) { engine().setThreads(n); }
 
     private void emitDl(String id, boolean ok, String err, String path, long size) {
         try {
@@ -414,6 +447,10 @@ final class Bridge {
         host.pickZip();
     }
 
+    @JavascriptInterface public void pickFont() {
+        host.pickFont();
+    }
+
     /** 模拟音量键：24 = 音量上，25 = 音量下（安装脚本用 getevent 读） */
     @JavascriptInterface public void keyEvent(final int code) {
         if (code != 24 && code != 25) return;
@@ -494,15 +531,85 @@ final class Bridge {
         }
     }
 
+    /**
+     * 安装 APK —— 默认走图形安装器，不再用 Root 静默安装。
+     *
+     * 顺序：图形安装器 → PackageInstaller Session → 失败返回原因。
+     * Root 静默安装单独暴露为 installApkRoot()，需要用户显式选择。
+     */
     @JavascriptInterface public void installApk(final String path) {
+        final File f = path == null ? null : new File(path);
+        if (f == null || !f.isFile()) {
+            emitInstalled(path, false, "文件不存在");
+            return;
+        }
+        if (!f.getName().toLowerCase().endsWith(".apk")) {
+            emitInstalled(path, false, "不是 APK 文件");
+            return;
+        }
+        host.runOnUiThread(new Runnable() { public void run() {
+            String err = com.dsh.modrepo.installer.ApkInstaller.openGraphic(host, f);
+            if (err == null) {
+                // 已弹安装器，结果由系统负责，这里只回报「已发起」
+                emitInstalled(path, true, "已打开系统安装器");
+                return;
+            }
+            // 图形安装器不可用，降级到 PackageInstaller
+            com.dsh.modrepo.installer.ApkInstaller.installViaSession(host, f,
+                    new com.dsh.modrepo.installer.ApkInstaller.Result() {
+                        public void on(boolean ok, String msg) {
+                            emitInstalled(path, ok, msg);
+                        }
+                    });
+        }});
+    }
+
+    /** Root 静默安装（高级备选，需用户显式选择） */
+    @JavascriptInterface public void installApkRoot(final String path) {
         if (path == null || !new File(path).isFile()) {
             emitInstalled(path, false, "文件不存在");
             return;
         }
         host.bg(new Runnable() { public void run() {
+            String pkg = com.dsh.modrepo.installer.InstallVerifier.packageNameOf(host, new File(path));
             Shell.Run r = Shell.su("pm install -r " + Shell.q(path) + " 2>&1", 180000);
-            boolean ok = r.has("success") || r.has("成功");
-            emitInstalled(path, ok, r.out);
+            if (!r.has("success")) {
+                emitInstalled(path, false, "pm install 失败: " + r.out);
+                return;
+            }
+            // shell 说 success 不算，得能查到包
+            String v = com.dsh.modrepo.installer.InstallVerifier.verifyApk(host, pkg);
+            emitInstalled(path, v == null, v == null ? "已安装 " + pkg : v);
+        }});
+    }
+
+    /** 文件类型（apk/module/mtz/zip/other），给 UI 决定按钮文案 */
+    @JavascriptInterface public String fileKind(String path) {
+        if (path == null) return "other";
+        return com.dsh.modrepo.installer.InstallerResolver.kind(new File(path));
+    }
+
+    /** 按类型分流：APK 走安装器，模块走 Root 安装，MTZ 走主题导入，其他走打开 */
+    @JavascriptInterface public void openFile(final String path) {
+        final File f = path == null ? null : new File(path);
+        if (f == null || !f.isFile()) {
+            emitInstalled(path, false, "文件不存在");
+            return;
+        }
+        final String k = com.dsh.modrepo.installer.InstallerResolver.kind(f);
+        if (com.dsh.modrepo.installer.InstallerResolver.KIND_APK.equals(k)) {
+            installApk(path);
+            return;
+        }
+        if (com.dsh.modrepo.installer.InstallerResolver.KIND_MODULE.equals(k)) {
+            installZip(path);
+            return;
+        }
+        host.runOnUiThread(new Runnable() { public void run() {
+            String err = com.dsh.modrepo.installer.InstallerResolver.KIND_MTZ.equals(k)
+                    ? com.dsh.modrepo.installer.InstallerResolver.importMtz(host, f)
+                    : com.dsh.modrepo.installer.InstallerResolver.openWith(host, f);
+            if (err != null) emitInstalled(path, false, err);
         }});
     }
 
@@ -781,5 +888,247 @@ final class Bridge {
             in.close();
             return new String(bo.toByteArray(), StandardCharsets.UTF_8);
         } catch (Exception e) { return ""; }
+    }
+
+    /* ================= 字体 / MTZ ================= */
+
+    /** 读字体元数据 */
+    @JavascriptInterface public String inspectFont(String path) {
+        if (path == null) return "{}";
+        try {
+            com.dsh.modrepo.font.FontInspector.Meta m =
+                    com.dsh.modrepo.font.FontInspector.inspect(new File(path));
+            JSONObject o = new JSONObject();
+            o.put("ok", m.ok());
+            o.put("error", m.error == null ? "" : m.error);
+            o.put("family", m.family == null ? "" : m.family);
+            o.put("subfamily", m.subfamily == null ? "" : m.subfamily);
+            o.put("postScript", m.postScript == null ? "" : m.postScript);
+            o.put("version", m.version == null ? "" : m.version);
+            o.put("unitsPerEm", m.unitsPerEm);
+            o.put("glyphs", m.glyphCount);
+            o.put("cmap", m.cmapEntries);
+            o.put("ascii", m.asciiCoverage);
+            o.put("cjk", m.cjkCoverage);
+            o.put("variable", m.variable);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    /** 生成 MTZ 字体主题包 */
+    @JavascriptInterface public String buildMtz(String fontPath, String title,
+                                                String author, String desc, String outPath) {
+        try {
+            File out = outPath == null || outPath.length() == 0
+                    ? new File(DL_DIR, (title == null ? "font" : title) + ".mtz")
+                    : new File(outPath);
+            com.dsh.modrepo.font.MtzBuilder.Spec sp = new com.dsh.modrepo.font.MtzBuilder.Spec();
+            sp.title = title;
+            sp.author = author == null ? "" : author;
+            sp.designer = sp.author;
+            sp.description = desc == null ? "" : desc;
+            sp.font = new File(fontPath);
+            com.dsh.modrepo.font.MtzBuilder.Result r =
+                    com.dsh.modrepo.font.MtzBuilder.build(sp, out);
+            JSONObject o = new JSONObject();
+            o.put("ok", r.ok());
+            o.put("error", r.error == null ? "" : r.error);
+            o.put("path", r.path == null ? "" : r.path);
+            if (r.ok()) {
+                String v = com.dsh.modrepo.font.MtzBuilder.validate(out);
+                o.put("valid", v == null);
+                o.put("vError", v == null ? "" : v);
+            }
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    /** 校验已有 MTZ */
+    @JavascriptInterface public String validateMtz(String path) {
+        try {
+            String v = com.dsh.modrepo.font.MtzBuilder.validate(new File(path));
+            JSONObject o = new JSONObject();
+            o.put("ok", v == null);
+            o.put("error", v == null ? "" : v);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    // ---- ROM / OTA 分区提取（只读，不刷写）----
+
+    private com.dsh.modrepo.payload.PayloadEngine payEng;
+    private volatile boolean payCancel;
+    private com.dsh.modrepo.payload.PayloadEngine.CancelCheck payCheck = new com.dsh.modrepo.payload.PayloadEngine.CancelCheck() {
+        public boolean isCancelled() { return payCancel; }
+    };
+
+    private com.dsh.modrepo.payload.PayloadEngine pe() {
+        if (payEng == null) payEng = new com.dsh.modrepo.payload.PayloadEngine(ctx);
+        return payEng;
+    }
+
+    @JavascriptInterface public void payloadPick() { host.pickOta(); }
+
+    /** 解析 payload 或 OTA zip，返回分区表 JSON。 */
+    @JavascriptInterface public void payloadList(final String uriStr) {
+        try {
+            host.emit("pay_list_start", uriStr);
+            // http(s) 直链：交给引擎自己按 Range 读远程 OTA，不落整包
+            // content:// 或路径：先流式复制到 cache
+            final String local;
+            if (uriStr.startsWith("http://") || uriStr.startsWith("https://")) {
+                local = uriStr;
+            } else {
+                local = pe().localize(android.net.Uri.parse(uriStr), ctx.getCacheDir(), null);
+            }
+            pe().list(local, new com.dsh.modrepo.payload.PayloadEngine.ListCb() {
+                public void onList(java.util.List<com.dsh.modrepo.payload.PayloadEngine.Partition> parts,
+                                   String device, String version, String err) {
+                    try {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("ok", err == null);
+                        o.put("error", err == null ? "" : err);
+                        org.json.JSONArray arr = new org.json.JSONArray();
+                        if (parts != null) {
+                            for (com.dsh.modrepo.payload.PayloadEngine.Partition p : parts) {
+                                org.json.JSONObject po = new org.json.JSONObject();
+                                po.put("name", p.name);
+                                po.put("size", p.size);
+                                po.put("op", p.op);
+                                po.put("needsOld", p.needsOld);
+                                po.put("supported", p.supported);
+                                arr.put(po);
+                            }
+                        }
+                        o.put("partitions", arr);
+                        o.put("local", local);
+                        host.emit("pay_list", o.toString());
+                    } catch (Exception e) {
+                        host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+                    }
+                }
+            });
+        } catch (Exception e) {
+            host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+        }
+    }
+
+    /** 提取选中分区（csv 为空表示全量，由 UI 二次确认后传入全部）。 */
+    @JavascriptInterface public void payloadExtract(final String localPath, final String csv,
+                                                    final String outDir, final int concurrency) {
+        payCancel = false;
+        final java.io.File out = new java.io.File(outDir);
+        final java.util.List<String> parts = new java.util.ArrayList<String>();
+        if (csv != null) {
+            for (String x : csv.split(",")) {
+                String t = x.trim();
+                if (t.length() > 0) parts.add(t);
+            }
+        }
+        host.emit("pay_extract_start", String.valueOf(parts.size()));
+        pe().extract(localPath, parts, out, concurrency,
+                new com.dsh.modrepo.payload.PayloadEngine.ProgressCb() {
+                    public void onProgress(String phase, int percent, String partition, String line) {
+                        host.emit("pay_progress", phase + "|" + percent + "|" + partition);
+                    }
+                },
+                new com.dsh.modrepo.payload.PayloadEngine.ExtractCb() {
+                    public void onDone(boolean ok, String dir, String err) {
+                        try {
+                            org.json.JSONObject o = new org.json.JSONObject();
+                            o.put("ok", ok);
+                            o.put("error", err == null ? "" : err);
+                            o.put("dir", dir == null ? "" : dir);
+                            o.put("files", listFiles(dir));
+                            host.emit("pay_done", o.toString());
+                        } catch (Exception e) {
+                            host.emit("pay_done", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+                        }
+                    }
+                }, payCheck);
+    }
+
+    /** 导出资产列表（文件名|大小|路径），供 UI 展示结果。 */
+    private String listFiles(String dir) {
+        try {
+            if (dir == null) return "[]";
+            java.io.File d = new java.io.File(dir);
+            java.io.File[] fs = d.listFiles();
+            if (fs == null) return "[]";
+            org.json.JSONArray arr = new org.json.JSONArray();
+            for (java.io.File f : fs) {
+                if (!f.isFile()) continue;
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("name", f.getName());
+                o.put("size", f.length());
+                o.put("path", f.getAbsolutePath());
+                String sha = null;
+                try {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    java.io.FileInputStream in = new java.io.FileInputStream(f);
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+                    in.close();
+                    StringBuilder sb = new StringBuilder();
+                    for (byte b : md.digest()) sb.append(String.format("%02x", b));
+                    sha = sb.toString();
+                } catch (Throwable ignored) { }
+                o.put("sha256", sha == null ? "" : sha);
+                arr.put(o);
+            }
+            return arr.toString();
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    @JavascriptInterface public void payloadCancel() { payCancel = true; }
+
+    /** 查询引擎是否可用（解压 + 执行探测）。 */
+    @JavascriptInterface public String payloadReady() {
+        try {
+            boolean ok = pe().ensureBinary();
+            return "{\"ok\":" + ok + "}";
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+
+    @JavascriptInterface public long cacheSize() {
+        return dirSize(ctx.getCacheDir());
+    }
+
+    @JavascriptInterface public long clearCache() {
+        long before = dirSize(ctx.getCacheDir());
+        deleteChildren(ctx.getCacheDir());
+        return before - dirSize(ctx.getCacheDir());
+    }
+
+    private static long dirSize(java.io.File d) {
+        if (d == null || !d.exists()) return 0;
+        if (d.isFile()) return d.length();
+        java.io.File[] fs = d.listFiles();
+        if (fs == null) return 0;
+        long t = 0;
+        for (java.io.File f : fs) t += dirSize(f);
+        return t;
+    }
+
+    private static void deleteChildren(java.io.File d) {
+        if (d == null || !d.exists()) return;
+        java.io.File[] fs = d.listFiles();
+        if (fs == null) return;
+        for (java.io.File f : fs) {
+            if (f.isDirectory()) deleteChildren(f);
+            f.delete();
+        }
     }
 }

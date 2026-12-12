@@ -9,34 +9,42 @@ const MANAGERS = [
   { n: "APatch",        repo: "bmax121/APatch",              pkg: "com.blink.apatch",     d: "boot 分区 patch 方案，免内核编译" }
 ];
 
+/* 工具：不分类，平铺一行两个 */
 const TOOLS = [
-  { id: "dl",        icon: "⬇️", n: "下载中心",   d: "实时进度、历史记录与安装" },
-  { id: "mgr",       icon: "📦", n: "管理器收录", d: "官方 Root 管理器与版本下载" },
-  { id: "apps",      icon: "🧊", n: "应用冻结",   d: "冻结或启用指定应用（pm disable）" },
-  { id: "spoof",     icon: "🎭", n: "机型伪装",   d: "改机型 / 品牌 / 指纹，可一键还原" },
-  { id: "part",      icon: "💽", n: "镜像分区",   d: "分区导出 / 刷入 · by-name 表" },
-  { id: "appbackup", icon: "📤", n: "应用备份",   d: "自选应用导出安装包（含 split）" },
-  { id: "font",      icon: "🧬", n: "字库备份",   d: "persist / modem / nvdata 关键分区" },
-  { id: "localzip",  icon: "📦", n: "本地刷入",   d: "选 zip 直接刷模块（支持音量键选择）" },
-  { id: "lsp",       icon: "🧩", n: "刷入 LSPosed", d: "一键刷入，可选附带 Zygisk Next" },
-  { id: "appcat",    icon: "🎁", n: "应用收录",   d: "Shizuku / Termux / MT / Scene 等" },
-  { id: "datamgr",   icon: "🗂", n: "订阅与配置", d: "自定义订阅源 · 配置导出导入" }
-];
+  { id: "payload",    icon: "🗜", n: "ROM 分区提取", d: "OTA ZIP / payload.bin 只读提取" },
+  { id: "part",       icon: "💽", n: "镜像分区",     d: "分区导出 / 刷入 · by-name 表" },
+  { id: "font",       icon: "🧬", n: "字库备份",     d: "persist / modem / nvdata" },
+  { id: "appbackup",  icon: "📤", n: "应用备份",     d: "导出安装包（含 split）" },
+  { id: "theme-maker",icon: "🎨", n: "字体主题包",   d: "TTF/OTF → MTZ" },
+  { id: "apps",       icon: "🧊", n: "应用冻结",     d: "冻结或启用指定应用" },
+  { id: "appcat",     icon: "🎁", n: "应用收录",     d: "Shizuku / Termux / MT" },
+  { id: "mgr",        icon: "📦", n: "管理器收录",   d: "官方 Root 管理器" },
+  { id: "spoof",      icon: "🎭", n: "机型伪装",     d: "改机型 / 品牌 / 指纹" },
+  { id: "newdl",      icon: "🔗", n: "链接下载",     d: "粘贴直链，自选线程" },
+  { id: "dl",         icon: "⬇️", n: "下载中心",     d: "进度 / 历史 / 安装" },
+  { id: "localzip",   icon: "🧩", n: "本地刷入",     d: "选 zip 刷模块" },
+  { id: "lsp",        icon: "🪝", n: "刷入 LSPosed", d: "一键刷入 + Zygisk Next" },
+  { id: "datamgr",    icon: "🗂", n: "订阅与配置",   d: "订阅源 · 配置导入导出" },
+ ];
 
 function renderTools() {
   const box = $("tool-grid");
   if (!box) return;
   box.innerHTML = TOOLS.map(t => `
-    <div class="glass tool" data-t="${t.id}">
+    <div class="glass tool-cell" data-t="${t.id}">
       <div class="ti">${t.icon}</div>
       <div class="tn">${esc(t.n)}</div>
+      <div class="td">${esc(t.d)}</div>
     </div>`).join("");
-  box.querySelectorAll(".tool").forEach(el => {
+  box.querySelectorAll(".tool-cell").forEach(el => {
     el.onclick = () => openTool(el.dataset.t);
   });
 }
 
 function openTool(id) {
+  if (id === "newdl") { openSub("newdl", "链接下载", "直链 + 线程数"); return; }
+  if (id === "payload") { openSub("payload", "ROM 分区提取", "只读提取，不刷写"); return; }
+  if (id === "theme-maker") { openSub("theme-maker", "字体主题包制作", "TTF/OTF → MTZ"); return; }
   if (id === "mgr") {
     openSub("mgr", "管理器收录", "官方 Root 管理器");
     if (!$("mgr-list").children.length) renderManagers();
@@ -613,12 +621,36 @@ function renderDl() {
   if (box) {
     box.innerHTML = act.length ? act.map(d => {
       const pct = d.total > 0 ? Math.min(100, Math.floor(d.done * 100 / d.total)) : 0;
+      const paused = d.state === "paused";
+      const failed = d.state === "failed";
+      const speed = d.speed > 0 ? fmtBytes(Math.round(d.speed)) + "/s" : "";
+      const dwell = (d.threads && d.threads > 0) ? d.threads + " 线程" : "";
+      let eta = "";
+      if (speed && d.total > 0 && d.done < d.total) {
+        const sec = Math.round((d.total - d.done) / Math.max(1, d.speed));
+        eta = sec < 60 ? sec + " 秒" : (sec < 3600 ? Math.round(sec / 60) + " 分钟" : Math.round(sec / 3600) + " 小时");
+      }
+      const sub2 = [speed, dwell, eta ? "剩余 " + eta : ""].filter(Boolean).join(" · ");
       return `<div class="glass dl-item">
         <div class="top"><span>${esc(d.name)}</span><span>${pct}%</span></div>
         <div class="bar"><i style="width:${pct}%"></i></div>
-        <div class="st"><span>${fmtBytes(d.done)} / ${d.total > 0 ? fmtBytes(d.total) : "未知"}</span><span>${esc(d.status || "下载中")}</span></div>
+        <div class="st"><span>${fmtBytes(d.done)} / ${d.total > 0 ? fmtBytes(d.total) : "未知"}${sub2 ? " · " + sub2 : ""}</span><span>${esc(failed ? (d.error || "失败") : (paused ? "已暂停" : (d.status || "下载中")))}</span></div>
+        <div class="acts">
+          ${paused ? `<button class="ico-btn" data-dlresume="${d.id}">继续</button>` : `<button class="ico-btn" data-dlpause="${d.id}">暂停</button>`}
+          <button class="ico-btn" data-dlcancel="${d.id}">取消</button>
+        </div>
       </div>`;
     }).join("") : emptyCard("没有正在进行的下载");
+
+    box.querySelectorAll("[data-dlpause]").forEach(b => {
+      b.onclick = () => { if (A.downloadPause) A.downloadPause(b.dataset.dlpause); };
+    });
+    box.querySelectorAll("[data-dlresume]").forEach(b => {
+      b.onclick = () => { if (A.downloadResume) A.downloadResume(b.dataset.dlresume); };
+    });
+    box.querySelectorAll("[data-dlcancel]").forEach(b => {
+      b.onclick = () => { if (A.downloadCancel) A.downloadCancel(b.dataset.dlcancel); };
+    });
   }
 
   const hist = $("dl-history");
@@ -667,6 +699,41 @@ function scheduleDlRender() {
 
 function onDl(d, ev) {
   const cur = S.dlAct[d.id];
+  if (ev === "dlt") {
+    // 新引擎的任务状态事件：state 字段
+    if (cur) {
+      cur.done = d.done; cur.total = d.total;
+      cur.state = d.state || "";
+      cur.speed = d.speed || 0;
+      cur.threads = d.threads || 0;
+      cur.error = d.error || "";
+      scheduleDlRender();
+    }
+    if (d.state === "done") {
+      delete S.dlAct[d.id];
+      const name = (d.path || "").split("/").pop();
+      S.dlHist.unshift({
+        name: name, path: d.path, size: Number(d.total) || 0,
+        time: timeLabel(Date.now()), ok: true
+      });
+      saveHist(); renderDl(); refreshLocal();
+      const w = dlWaiters.get(d.id);
+      dlWaiters.delete(d.id);
+      if (w) w({ ok: true, path: d.path });
+      else askInstall(d.path, name);
+    } else if (d.state === "failed") {
+      delete S.dlAct[d.id];
+      toast("下载失败：" + (d.error || "未知"));
+      const w = dlWaiters.get(d.id);
+      dlWaiters.delete(d.id);
+      renderDl();
+      if (w) w({ ok: false, err: d.error });
+    } else if (d.state === "canceled" || d.state === "paused") {
+      delete S.dlAct[d.id];
+      renderDl();
+    }
+    return;
+  }
   if (ev === "dlp") {
     if (cur) { cur.done = d.done; cur.total = d.total; scheduleDlRender(); }
     return;

@@ -34,8 +34,14 @@ echo "[3/5] aapt 打包资源"
 aapt package -f -M app/AndroidManifest.xml -S app/res -A app/assets \
   -I "$ANDROID_JAR" -F build/unsigned.apk
 
-echo "[4/5] 写入 classes.dex + 对齐"
+echo "[4/5] 写入 classes.dex + 原生库 + 对齐"
 (cd build/dex && aapt add ../unsigned.apk classes.dex >/dev/null)
+# payload-dumper 作为 native lib 打包，安装时解压到 nativeLibraryDir 才可执行
+# （app 数据目录在 Android 10+ 的 SELinux 下禁止 exec）
+if [ -d app/lib ]; then
+  (cd app && zip -qr ../build/unsigned.apk lib)
+  echo "  已加入 lib/arm64-v8a/libpayload_dumper.so"
+fi
 zipalign -f -p 4 build/unsigned.apk build/aligned.apk
 
 echo "[5/5] 签名"

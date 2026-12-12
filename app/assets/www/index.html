@@ -25,58 +25,72 @@
 
   <!-- 首页 -->
   <section class="page on" id="p-home">
-    <div class="glass hero" id="root-card">
-      <div class="hero-top">
-        <div class="mgr-ico" id="mgr-ico">
-          <img id="mgr-icon" alt="" style="display:none">
-          <svg id="mgr-fallback" viewBox="0 0 24 24">
-            <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/>
+    <!-- 首页：设备面板（参考若晴官调限频的层次：标签 → 标题 → 大数字 → 网格指标 → 列表行） -->
+    <div class="glass hero-card">
+      <div class="hero-label">OMNIX / SYSTEM MATRIX</div>
+      <div class="hero-title">设备面板</div>
+      <div class="hero-sub" id="home-sub">—</div>
+
+      <div class="hero-main">
+        <div class="hero-big">
+          <div class="big-num" id="d-android">—</div>
+          <div class="big-cap">Android 版本</div>
+        </div>
+        <div class="hero-ring">
+          <svg viewBox="0 0 100 100" class="ring-svg">
+            <circle cx="50" cy="50" r="42" class="ring-bg"></circle>
+            <circle cx="50" cy="50" r="42" class="ring-fg" id="root-ring"></circle>
           </svg>
-          <i class="dot" id="mgr-dot"></i>
+          <div class="ring-txt"><b id="e-mgr">检测中</b><span>ROOT</span></div>
         </div>
-        <div class="hero-info">
-          <div class="k-row two">
-            <span class="kv"><span class="lbl">Root</span><b id="e-mgr">检测中…</b></span>
-            <span class="kv"><span class="lbl">版本</span><b id="e-mgrver">—</b></span>
-          </div>
-          <div class="k-row two">
-            <span class="kv"><span class="lbl">系统</span><b id="e-rom">—</b></span>
-            <span class="kv"><span class="lbl">SELinux</span><b id="e-selinux">—</b></span>
-          </div>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric"><span>内核</span><b id="d-kernel">—</b></div>
+        <div class="metric"><span>架构</span><b id="d-abi">—</b></div>
+        <div class="metric"><span>分辨率</span><b id="d-screen">—</b></div>
+      </div>
+
+      <details class="fold">
+        <summary>详细信息</summary>
+        <div class="metric-grid">
+          <div class="metric"><span>品牌 / 型号</span><b id="d-model">—</b></div>
+          <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
+          <div class="metric"><span>内存</span><b id="d-ram">—</b></div>
+          <div class="metric wide"><span>处理器</span><b id="d-cpu">—</b></div>
+          <div class="metric wide"><span>ROM</span><b id="d-rom">—</b></div>
+          <div class="metric wide"><span>构建指纹</span><b id="d-fp">—</b></div>
         </div>
+      </details>
+    </div>
+
+    <div class="glass card">
+      <div class="row-head">
+        <div><b>Root 环境</b><span class="lbl" id="e-selinux">—</span></div>
+        <button class="btn sm ghost" id="btn-recheck">刷新</button>
+      </div>
+      <div class="metric-grid">
+        <div class="metric"><span>管理器</span><b id="e-mgrname">—</b></div>
+        <div class="metric"><span>版本</span><b id="e-mgrver">—</b></div>
       </div>
       <div class="chips" id="env-chips"></div>
     </div>
 
-    <div class="glass card" id="health-card">
-      <div class="set-row">
-        <div class="set-l"><b>能力体检</b><span class="lbl">当前环境能做什么</span></div>
-        <button class="btn sm ghost" id="btn-recheck">重测</button>
+    <div class="glass card">
+      <div class="row-head"><b>状态摘要</b></div>
+      <div class="stat-row">
+        <div class="stat">
+          <b id="mc-root">—</b><span>Root 模块</span>
+        </div>
+        <div class="stat">
+          <b id="mc-xp">—</b><span>Xposed 模块</span>
+        </div>
+        <div class="stat">
+          <b id="home-task">0</b><span>进行中任务</span>
+        </div>
       </div>
       <div class="chips" id="health-chips"></div>
-    </div>
-
-    <div class="mcounts">
-      <div class="glass mcount" data-kind="root">
-        <div class="mc-l"><b id="mc-root">—</b><span>Root 模块</span></div>
-        <div class="mc-r">›</div>
-      </div>
-      <div class="glass mcount" data-kind="xposed">
-        <div class="mc-l"><b id="mc-xp">—</b><span>Xposed 模块</span></div>
-        <div class="mc-r">›</div>
-      </div>
-    </div>
-
-    <h2 class="sec">设备信息 <span class="tag" id="dev-more">查看详情 ›</span></h2>
-    <div class="glass grid" id="dev-grid">
-      <div><span class="lbl">型号</span><b id="d-model">—</b></div>
-      <div><span class="lbl">系统</span><b id="d-android">—</b></div>
-      <div><span class="lbl">内核</span><b id="d-kernel">—</b></div>
-      <div><span class="lbl">架构</span><b id="d-abi">—</b></div>
-      <div><span class="lbl">内存</span><b id="d-ram">—</b></div>
-      <div><span class="lbl">分辨率</span><b id="d-screen">—</b></div>
-      <div class="wide"><span class="lbl">处理器</span><b id="d-cpu">—</b></div>
-      <div class="wide"><span class="lbl">系统版本号</span><b id="d-rom">—</b></div>
+      <div class="note" id="home-warn" style="display:none"></div>
     </div>
   </section>
 
@@ -91,6 +105,17 @@
 
   <!-- 模块仓库 -->
   <section class="page" id="p-mod">
+    <details class="fold">
+      <summary>模块简介翻译</summary>
+      <div class="card">
+        <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内必应 / 国外 Google，自动回退</span></div></div>
+        <div class="seg" id="seg-tr">
+          <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
+        </div>
+        <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b></div></div>
+        <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
+      </div>
+    </details>
     <div class="srcseg" id="seg-tab">
       <button data-v="mod" class="on">模块</button>
       <button data-v="lsp">LSP 模块</button>
@@ -131,6 +156,27 @@
 
   <!-- 下载器 -->
   <section class="page" id="p-dl">
+    <div class="card">
+      <div class="row-head"><b>新建下载</b></div>
+      <label class="field"><span>下载链接</span><input id="dl-url" placeholder="https://… 直链" autocomplete="off" /></label>
+      <label class="field"><span>文件名（可留空）</span><input id="dl-name" placeholder="留空则从链接推断" autocomplete="off" /></label>
+      <div class="seg" id="seg-dl-threads">
+        <button data-v="2">2</button><button data-v="4">4</button><button data-v="8" class="on">8</button><button data-v="12">12</button><button data-v="16">16</button>
+      </div>
+      <div class="card-actions"><button class="btn" id="dl-url-start">开始下载</button></div>
+      <div id="dl-url-result" class="note"></div>
+    </div>
+    <details class="fold">
+      <summary>下载设置</summary>
+      <div class="card">
+        <div class="set-row"><div class="set-l"><b>线程数</b><span class="lbl" id="set-threads-label">8</span></div></div>
+        <div class="seg" id="seg-threads">
+          <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button>
+        </div>
+        <div class="set-row mt"><div class="set-l"><b>下载目录</b><span class="lbl" id="set-dldir">Download/ModRepo</span></div></div>
+        <div class="set-row mt"><div class="set-l"><b>缓存</b><span class="lbl" id="set-cache">—</span></div><button class="btn sm ghost" id="btn-clear-cache">清理</button></div>
+      </div>
+    </details>
     <h2 class="sec first">正在下载</h2>
     <div id="dl-active"><div class="glass card"><div class="empty">没有正在进行的下载</div></div></div>
     <h2 class="sec">历史记录 <span class="tag" id="dl-clear">清空</span></h2>
@@ -185,6 +231,13 @@
       <button class="chip" data-v="user">用户应用</button>
       <button class="chip" data-v="sys">系统应用</button>
     </div>
+    <details class="fold">
+      <summary>冻结方式（自动判断不准时手动指定）</summary>
+      <div class="seg" id="seg-freeze">
+        <button data-v="auto">自动</button><button data-v="pm">pm</button><button data-v="cmd">cmd</button><button data-v="window">窗口</button>
+      </div>
+      <p class="note">「窗口」= 临时关闭 SELinux 执行 pm 后立刻恢复，HyperOS / ColorOS 上自动会选它。</p>
+    </details>
     <div class="searchbar">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q-app" placeholder="搜索应用名 / 包名">
@@ -193,6 +246,83 @@
   </section>
 
   <!-- 镜像分区 -->
+  <section class="page" id="p-newdl">
+    <div class="card">
+      <label class="field"><span>下载链接</span><input id="nd-url" placeholder="https://… 直链" autocomplete="off" /></label>
+      <label class="field"><span>文件名（可留空）</span><input id="nd-name" placeholder="留空则从链接推断" autocomplete="off" /></label>
+      <div class="set-row mt"><div class="set-l"><b>线程数</b><span class="lbl" id="nd-threads-label">8</span></div></div>
+      <div class="seg" id="nd-threads">
+        <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button>
+      </div>
+      <div class="card-actions">
+        <button class="btn" id="nd-start">开始下载</button>
+      </div>
+      <div class="note">下载交给统一下载任务中心，可在「系统管理 → 下载中心」查看进度、暂停或取消。</div>
+      <div id="nd-result" class="note"></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-payload">
+    <div class="bar"><h2>ROM 分区提取</h2></div>
+    <div class="note">只读提取，不会修改或刷写手机当前分区。</div>
+    <div class="card" id="pay-src-card">
+      <div class="set-row"><b>在线链接</b><span class="lbl">远程 OTA ZIP，按需读取，不整包下载</span></div>
+      <label class="field"><input id="pay-url" placeholder="https://… OTA ZIP 或 payload.bin 直链" autocomplete="off" /></label>
+      <div class="card-actions">
+        <button class="btn sm" id="pay-parse-url">解析链接</button>
+      </div>
+      <div class="set-row mt">
+        <div class="set-l"><b>本地文件</b><span class="lbl" id="pay-src-label">未选择</span></div>
+        <button class="btn sm ghost" id="pay-pick">选择文件</button>
+        <button class="btn sm ghost" id="pay-parse" style="display:none">解析</button>
+      </div>
+    </div>
+    <div class="card" id="pay-info" style="display:none"></div>
+    <div class="card" id="pay-parts-card" style="display:none">
+      <div class="set-row"><b>分区</b><button class="btn sm ghost" id="pay-selall">全选</button><button class="btn sm ghost" id="pay-selnone">清空</button></div>
+      <div class="list" id="pay-parts"></div>
+    </div>
+    <div class="card" id="pay-out-card" style="display:none">
+      <div class="set-row">
+        <div class="set-l"><b>输出目录</b><span class="lbl" id="pay-out-label"></span></div>
+      </div>
+      <div class="set-row">
+        <div class="set-l"><b>并发</b><span class="lbl" id="pay-conc-label">4</span></div>
+        <button class="btn sm ghost" id="pay-conc-minus">−</button>
+        <button class="btn sm ghost" id="pay-conc-plus">+</button>
+      </div>
+      <div class="card-actions">
+        <button class="btn" id="pay-start">开始提取</button>
+        <button class="btn ghost" id="pay-cancel" style="display:none">取消</button>
+      </div>
+    </div>
+    <div class="card" id="pay-prog-card" style="display:none">
+      <div class="set-row"><b>进度</b><span class="lbl" id="pay-prog-label">0%</span></div>
+      <div class="progress"><i id="pay-prog-bar" style="width:0%"></i></div>
+    </div>
+    <div class="card" id="pay-result" style="display:none"></div>
+  </section>
+
+  <section class="page" id="p-theme-maker">
+    <div class="bar"><h2>字体主题包制作</h2></div>
+    <div class="note">把 TTF/OTF 字体转成 MIUI 主题包（MTZ）。只生成文件，不自动应用到系统。</div>
+    <div class="card">
+      <div class="set-row">
+        <div class="set-l"><b>字体文件</b><span class="lbl" id="tm-font-label">未选择</span></div>
+        <button class="btn sm" id="tm-pick">选择字体</button>
+      </div>
+      <div id="tm-meta" class="note"></div>
+    </div>
+    <div class="card">
+      <label class="field"><span>主题名称</span><input id="tm-title" placeholder="例如：古韵芳华仿宋" /></label>
+      <label class="field"><span>作者</span><input id="tm-author" placeholder="留空则不写" /></label>
+      <label class="field"><span>描述</span><input id="tm-desc" placeholder="可选" /></label>
+      <div class="card-actions">
+        <button class="btn" id="tm-build">生成 MTZ</button>
+      </div>
+      <div id="tm-result" class="note"></div>
+    </div>
+  </section>
   <section class="page" id="p-part">
     <div class="sub-head">
       <button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -266,6 +396,7 @@
       </div>
       <p class="note">保存到 Download/ModRepo/font-store/{key|full}/&lt;时间戳&gt;/。完整备份体积较大，确认剩余空间充足。</p>
     </div>
+
     <div id="font-out"></div>
   </section>
 
@@ -368,59 +499,49 @@
 
   <!-- 设置 -->
   <section class="page" id="p-set">
-    <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>深浅模式</b><span class="lbl">默认跟随系统，可固定日间 / 夜间</span></div></div>
-      <div class="seg" id="seg-mode">
-        <button data-v="day">日间</button><button data-v="night">夜间</button><button data-v="auto">跟随系统</button>
-      </div>
-      <div class="set-row mt"><div class="set-l"><b>主题配色</b><span class="lbl">整页底色、卡片玻璃与图标一起变化</span></div></div>
-      <div class="themes" id="theme-grid"></div>
-      <div class="set-row mt"><div class="set-l"><b>底栏</b><span class="lbl">悬浮胶囊或贴底停靠</span></div></div>
-      <div class="seg" id="seg-bar"><button data-v="float">悬浮</button><button data-v="dock">停靠</button></div>
-    </div>
-
-    <h2 class="sec">翻译</h2>
-    <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内走必应翻译，国外走 Google（受限时自动回退 MyMemory）</span></div></div>
-      <div class="seg" id="seg-tr">
-        <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
-      </div>
-      <p class="note">自动模式会依次尝试国内与国外线路，任一条通即返回。</p>
-      <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b><span class="lbl">列表滑到可见与预览页都自动显示中文，中文简介不重复翻译</span></div></div>
-      <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
-    </div>
-
-    <h2 class="sec">机型 / 管理器适配</h2>
-    <div class="glass card" id="adapt-card">
-      <div class="set-row">
-        <div class="set-l"><b>本机策略</b><span class="lbl" id="adapt-line">检测中…</span></div>
-        <button class="btn sm ghost" id="adapt-refresh">重测</button>
-      </div>
-      <div id="adapt-quirks" class="quirk-list"></div>
-    </div>
-    <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>冻结方式</b><span class="lbl">自动判断不准时可手动指定</span></div></div>
-      <div class="seg" id="seg-freeze">
-        <button data-v="auto">自动</button>
-        <button data-v="pm">pm</button>
-        <button data-v="cmd">cmd</button>
-        <button data-v="window">窗口</button>
-      </div>
-      <p class="note">「窗口」= 临时关闭 SELinux 执行 pm 后立刻恢复。HyperOS / ColorOS 上自动会选它。</p>
-    </div>
+    <!-- 我的：关于 / 权限 / 外观 / 设置（规格书 1.4） -->
 
     <h2 class="sec">关于</h2>
-    <div class="glass card about">
+    <div class="card">
       <p class="note" style="margin:0 0 12px">面向 Android Root 用户的模块发现、管理与系统工具应用。聚合公开模块索引，提供模块状态管理、应用冻结、分区工具和设备诊断；具体能力以当前设备环境检测结果为准。</p>
       <div class="link-row"><span>应用</span><b>Omnix · 奥米</b></div>
       <div class="link-row"><span>版本号</span><b id="ab-ver">—</b></div>
       <div class="link-row"><span>作者</span><b>连灿</b></div>
-      <button class="link-row" id="btn-perms"><span>权限管理</span><em>›</em></button>
-      <button class="link-row" id="btn-support"><span>打赏与交流群</span><em>›</em></button>
-      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
       <button class="link-row" id="gh-link"><span>GitHub 项目</span><em>›</em></button>
       <button class="link-row" id="btn-terms"><span>用户协议</span><em>›</em></button>
       <button class="link-row" id="btn-legal"><span>侵权与免责说明</span><em>›</em></button>
+      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
+    </div>
+
+    <h2 class="sec">权限</h2>
+    <div class="card">
+      <button class="link-row" id="btn-perms"><span>权限管理</span><em>›</em></button>
+      <div class="note">Root 授权、存储、通知、安装未知应用分别检查；系统权限与 Root 授权分开显示。</div>
+    </div>
+
+    <h2 class="sec">外观</h2>
+    <div class="card">
+      <div class="set-row"><div class="set-l"><b>深浅模式</b><span class="lbl">默认跟随系统</span></div></div>
+      <div class="seg" id="seg-mode">
+        <button data-v="day">日间</button><button data-v="night">夜间</button><button data-v="auto">跟随系统</button>
+      </div>
+      <div class="set-row mt"><div class="set-l"><b>主题配色</b><span class="lbl">整页底色、卡片玻璃一起变化</span></div></div>
+      <div class="themes" id="theme-grid"></div>
+      <div class="set-row mt"><div class="set-l"><b>底栏</b><span class="lbl">悬浮或贴底</span></div></div>
+      <div class="seg" id="seg-bar"><button data-v="float">悬浮</button><button data-v="dock">停靠</button></div>
+    </div>
+
+    <h2 class="sec">设置</h2>
+    <div class="card" id="adapt-card">
+      <div class="set-row">
+        <div class="set-l"><b>机型 / 管理器适配</b><span class="lbl" id="adapt-line">检测中…</span></div>
+        <button class="btn sm ghost" id="adapt-refresh">重测</button>
+      </div>
+      <div id="adapt-quirks" class="quirk-list"></div>
+    </div>
+
+    <div class="card">
+      <button class="link-row" id="btn-support"><span>打赏与交流群</span><em>›</em></button>
     </div>
   </section>
 </main>
@@ -428,8 +549,8 @@
 <nav id="nav" class="float">
   <button data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M6 9.8V20h12V9.8"/></svg><span>首页</span></button>
   <button data-p="mod"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>模块</span></button>
-  <button data-p="tools"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-4 4-6-6z"/><path d="M4 14l6 6M4 20l4-4"/></svg><span>多功能</span></button>
-  <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/></svg><span>设置</span></button>
+  <button data-p="tools"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-4 4-6-6z"/><path d="M4 14l6 6M4 20l4-4"/></svg><span>工具</span></button>
+  <button data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/></svg><span>我的</span></button>
 </nav>
 
 <div id="ilog" class="hidden">
@@ -473,6 +594,9 @@
 <script src="js/installed.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/theme-maker.js"></script>
+<script src="js/payload.js"></script>
+<script src="js/newdl.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

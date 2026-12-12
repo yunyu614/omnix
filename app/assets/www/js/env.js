@@ -12,15 +12,18 @@ function fillEnv(e) {
   const mgrs = e.managers || [];
   const mgr = mgrs[0];
 
-  if (mgr && mgr.icon) {
-    img.src = "data:image/png;base64," + mgr.icon;
-    img.style.display = "";
-    fb.style.display = "none";
-  } else {
-    img.style.display = "none";
-    fb.style.display = "";
+  // 首页已改为信息面板，图标容器可能不存在；全部判空，避免整个 fillEnv 崩掉
+  if (img && fb) {
+    if (mgr && mgr.icon) {
+      img.src = "data:image/png;base64," + mgr.icon;
+      img.style.display = "";
+      fb.style.display = "none";
+    } else {
+      img.style.display = "none";
+      fb.style.display = "";
+    }
   }
-  dot.className = "dot " + (root ? "ok" : (e.su ? "wait" : ""));
+  if (dot) dot.className = "dot " + (root ? "ok" : (e.su ? "wait" : ""));
 
   set("e-mgr", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("e-mgrver", mgrs.length ? mgrs[0].ver : "—");
@@ -32,8 +35,21 @@ function fillEnv(e) {
     .filter(x => x[1]).map(([k, v]) => `<span class="c">${esc(k)} <b>${esc(v)}</b></span>`).join("");
 
   renderHealth();
-  set("d-model", [e.brand, e.model].filter(Boolean).join(" "));
-  set("d-android", "Android " + (e.android || "—"));
+  // 封面副标题 + Root 环形
+  const bm = [e.brand, e.model].filter(Boolean).join(" ");
+  set("home-sub", (bm || "未识别设备") + (e.rom ? " · " + e.rom : ""));
+  const ring = $("root-ring");
+  if (ring) {
+    const pct = root ? 100 : 0;
+    ring.style.strokeDashoffset = String(264 - 264 * pct / 100);
+    ring.style.stroke = root ? "var(--acc1)" : "var(--mut)";
+  }
+  set("d-model", bm || "未识别");
+  set("d-device", e.device || "未识别");
+  set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
+  set("d-fp", e.fp || "未识别");
+  set("home-refresh-time", new Date().toLocaleTimeString());
+  set("d-android", "Android " + (e.android || "未识别"));
   set("d-kernel", e.kernel);
   set("d-abi", e.abi);
   set("d-ram", e.ram);
