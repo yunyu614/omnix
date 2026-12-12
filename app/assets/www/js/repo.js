@@ -175,9 +175,18 @@ function currentList() {
   return f === "all" ? list : list.filter(m => srcKeyOf(m) === f);
 }
 
+function fillModStats() {
+  const all = S.tab === "mod" ? S.mod : S.lsp;
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v == null ? "—" : v; };
+  set("mod-stat-total", all.filter(m => !isBlocked(m)).length || "—");
+  set("mod-stat-inst", all.filter(isInstalled).length || 0);
+  set("mod-stat-fav", all.filter(isFav).length || 0);
+}
+
 function renderViewFilter() {
   const box = $("view-filter");
   if (!box) return;
+  fillModStats();
   const all = S.tab === "mod" ? S.mod : S.lsp;
   const counts = {
     all: all.filter(m => !isBlocked(m)).length,

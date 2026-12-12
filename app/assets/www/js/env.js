@@ -44,6 +44,7 @@ function fillEnv(e) {
     ring.style.strokeDashoffset = String(264 - 264 * pct / 100);
     ring.style.stroke = root ? "var(--acc1)" : "var(--mut)";
   }
+  set("set-hero-sub", "Omnix " + (A.version ? A.version() : "") + " · " + (mgrs.length ? mgrs[0].name : "无 Root"));
   set("d-model", bm || "未识别");
   set("d-device", e.device || "未识别");
   set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
