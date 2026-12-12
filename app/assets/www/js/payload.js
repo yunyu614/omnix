@@ -1,16 +1,33 @@
-/* ROM / OTA 分区提取（只读，不刷写）
- * 依赖 Bridge: payloadPick / payloadList / payloadExtract / payloadCancel / payloadReady
- * 事件: otapicked / pay_list / pay_extract_start / pay_progress / pay_done
+/* 在线 OTA 分区提取（只读，不刷写）
+ *
+ * 依赖 Bridge: payloadPick / payloadList / payloadExtract / payloadCancel / probeUrl / fwPick ...
+ * 事件: otapicked / probe_done / pay_list / pay_progress / pay_state / pay_done
+ *
+ * 设计要点（对应交接单）：
+ *   1. 分区列表完全由 payload manifest 返回，不硬编码任何分区名
+ *   2. 每个分区独立进度、独立取消；并发数可配
+ *   3. 只提取勾选的分区，绝不下载无关数据
  */
 (function () {
   var P = {
-    uri: "", local: "", parts: [], picked: {}, conc: 4, running: false,
-    outDir: "", reqId: ""
+    src: "",          // 远程 URL 或本地路径
+    name: "",         // 显示用文件名
+    parts: [],        // [{name, size}]
+    picked: {},       // name -> true
+    jobs: {},         // name -> {reqId, state, pct, error, file, bytes}
+    conc: 4,
+    running: false,
+    outDir: "",
+    remote: false
   };
-  function newReq() { return "p" + Date.now() + Math.random().toString(36).slice(2, 6); }
+  var CHECKSUM = {};   // name -> sha256（提取完成后算）
 
   function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
   function human(b) {
     if (!b || b < 0) return "—";
     if (b < 1024) return b + " B";
@@ -20,255 +37,309 @@
     if (m < 1024) return m.toFixed(1) + " MB";
     return (m / 1024).toFixed(2) + " GB";
   }
+  function newReq() { return "p" + Date.now() + Math.random().toString(36).slice(2, 6); }
+  function set(id, v) { var e = $(id); if (e) e.textContent = v == null ? "—" : v; }
+
+  /* ---------------- 渲染 ---------------- */
+
+  function pickedList() {
+    return P.parts.filter(function (x) { return P.picked[x.name]; });
+  }
+
+  function renderSel() {
+    var sel = pickedList();
+    var bytes = sel.reduce(function (a, b) { return a + (b.size || 0); }, 0);
+    set("pay-sel-count", sel.length + " / " + P.parts.length);
+    set("pay-m-sel", sel.length + " 个");
+    set("pay-m-dl", sel.length ? human(bytes) : "—");
+  }
 
   function renderParts() {
     var box = $("pay-parts");
     if (!box) return;
-    if (!P.parts.length) { box.innerHTML = '<div class="note">没有分区</div>'; return; }
-    var html = "";
-    for (var i = 0; i < P.parts.length; i++) {
-      var p = P.parts[i];
+    box.innerHTML = P.parts.map(function (p) {
+      var job = P.jobs[p.name] || {};
       var on = !!P.picked[p.name];
-      var tag = p.supported ? "" : ' <span class="tag bad">不支持</span>';
-      if (p.needsOld) tag += ' <span class="tag warn">需旧镜像</span>';
-      html += '<label class="row chk"><input type="checkbox" data-p="' + esc(p.name) + '"' + (on ? " checked" : "") + '>' +
-        '<span class="grow"><b>' + esc(p.name) + '</b><small>' + human(p.size) + ' · ' + esc(p.op) + tag + '</small></span></label>';
-    }
-    box.innerHTML = html;
-    var cbs = box.querySelectorAll("input[data-p]");
-    for (var j = 0; j < cbs.length; j++) {
-      cbs[j].addEventListener("change", function () {
-        var n = this.getAttribute("data-p");
-        if (this.checked) P.picked[n] = 1; else delete P.picked[n];
-      });
-    }
-    $("pay-parts-card").style.display = "";
+      var st = job.state || "";
+      var stTxt = st === "running" ? (job.pct > 0 ? job.pct + "%" : "提取中")
+        : st === "done" ? "完成"
+        : st === "failed" ? "失败"
+        : st === "cancelled" ? "已取消"
+        : on ? "待提取" : "";
+      var cls = st === "done" ? "done" : (st === "failed" ? "fail" : "");
+      return '<label class="ota-row' + (on ? " on" : "") + '">'
+        + '<input type="checkbox" data-pay="' + esc(p.name) + '"' + (on ? " checked" : "") + '>'
+        + '<span class="ota-name"><b>' + esc(p.name) + '</b><span>' + human(p.size) + '</span></span>'
+        + '<span class="ota-st ' + cls + '">' + esc(stTxt) + '</span>'
+        + '</label>'
+        + (st === "running" ? '<div class="ota-bar"><i style="width:' + Math.max(0, Math.min(100, job.pct || 0)) + '%"></i></div>' : '');
+    }).join("");
+    box.querySelectorAll("input[data-pay]").forEach(function (cb) {
+      cb.onchange = function () {
+        var n = cb.getAttribute("data-pay");
+        if (cb.checked) P.picked[n] = true; else delete P.picked[n];
+        renderParts();
+        renderSel();
+      };
+    });
+    renderSel();
   }
 
-  function renderInfo(d) {
-    var box = $("pay-info");
-    if (!box) return;
-    if (!d) { box.style.display = "none"; return; }
-    var h = '<div class="set-row"><b>文件信息</b></div>';
-    h += '<div class="note">来源：' + esc(d.local || P.uri) + '</div>';
-    if (d.device) h += '<div class="note">设备：' + esc(d.device) + '</div>';
-    if (d.version) h += '<div class="note">版本：' + esc(d.version) + '</div>';
-    h += '<div class="note">分区数：' + (d.parts ? d.parts.length : 0) + '</div>';
-    box.innerHTML = h;
-    box.style.display = "";
+  function showParts() {
+    var c = $("pay-parts-card"), o = $("pay-out-card"), i = $("pay-info");
+    if (c) c.style.display = "";
+    if (o) o.style.display = "";
+    if (i) i.style.display = "";
   }
 
-  function showResult(r) {
-    var box = $("pay-result");
-    if (!box) return;
-    box.style.display = "";
-    var h = '<div class="set-row"><b>' + (r.ok ? "提取完成" : "提取失败") + '</b></div>';
-    if (!r.ok) {
-      h += '<div class="note bad">' + esc(r.error || "未知错误") + '</div>';
-      box.innerHTML = h;
-      return;
-    }
-    h += '<div class="note">输出：' + esc(r.dir) + '</div>';
-    var fs = r.files || [];
-    if (!fs.length) {
-      h += '<div class="note">目录为空（取消或未写入）</div>';
-    } else {
-      for (var i = 0; i < fs.length; i++) {
-        var f = fs[i];
-        h += '<div class="row"><span class="grow"><b>' + esc(f.name) + '</b><small>' + human(f.size) +
-          '<br><span class="mono">' + esc(f.sha256 || "") + '</span></small></span></div>';
-      }
-    }
-    box.innerHTML = h;
+  /* ---------------- 解析 ---------------- */
+
+  function resetAll() {
+    P.parts = []; P.picked = {}; P.jobs = {}; P.running = false;
+    CHECKSUM = {};
+    ["pay-info", "pay-parts-card", "pay-out-card", "pay-result"].forEach(function (id) {
+      var e = $(id); if (e) e.style.display = "none";
+    });
+    var r = $("pay-result"); if (r) r.innerHTML = "";
   }
 
-  var probeTimer = null, probeT0 = 0;
-  function stopProbeTimer() {
-    if (probeTimer) { clearInterval(probeTimer); probeTimer = null; }
-  }
-
-  window.onProbeDone = function (d) {
-    stopProbeTimer();
-    try {
-      var o = JSON.parse(d);
-      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;
-      var box = $("pay-probe-box");
-      if (!box) return;
+  function startParse(src, isRemote, label) {
+    if (P.running) { toast("正在提取，先取消"); return; }
+    resetAll();
+    P.src = src; P.remote = !!isRemote;
+    P.name = label || src;
+    set("pay-src-label", P.name);
+    var box = $("pay-probe-box");
+    if (box) {
       box.style.display = "";
-      if (!o.ok && o.error) {
-        box.innerHTML = '<span class="bad">' + esc(o.error) + '</span>';
-        return;
-      }
-      var rows = [];
-      var cost = probeT0 ? ((Date.now() - probeT0) / 1000).toFixed(1) + 's' : '';
-      rows.push('<b>' + esc(o.hint || o.type || "未知") + '</b>' + (cost ? ' <span class="lbl">' + cost + '</span>' : ''));
-      if (o.fileName) rows.push('文件名：' + esc(o.fileName));
-      if (o.length > 0) rows.push('大小：' + human(o.length));
-      rows.push('Range：' + (o.range ? "支持（可多线程 / 续传）" : "不支持（只能单线程）"));
-      if (o.contentType) rows.push('类型：' + esc(o.contentType));
-      if (o.finalUrl && o.finalUrl !== o.url) rows.push('重定向到：' + esc(o.finalUrl));
-      box.innerHTML = rows.join('<br>');
-
-      var parseBtn = $("pay-parse-url");
-      var extractable = o.type === "rom_ota_zip" || o.type === "payload_bin";
-      if (parseBtn) parseBtn.style.display = extractable ? "" : "none";
-      if (!extractable) {
-        if (o.type === "web_page") {
-          box.innerHTML += '<br><span class="warn">这是网页，需要找到真实的文件直链</span>';
-        } else if (o.type === "fastboot_rom" || o.type === "factory_image") {
-          box.innerHTML += '<br><span class="lbl">Fastboot / Factory 包：先下载到本地，再走镜像提取（本轮尚未实现解包）</span>';
-        }
-      }
-    } catch (e) { }
-  };
-
-  // ---- 事件 ----
-
-  window.onOtaPicked = function (d) {
-    try {
-      var o = JSON.parse(d);
-      P.uri = o.uri || "";
-      $("pay-src-label").textContent = P.uri || "未选择";
-      $("pay-parse").style.display = "";
-      $("pay-info").style.display = "none";
-      $("pay-parts-card").style.display = "none";
-      $("pay-result").style.display = "none";
-    } catch (e) { }
-  };
+      box.innerHTML = '<span class="lbl">读取 Manifest 中…（只读元数据，不下载整包）</span>';
+    }
+    var reqId = newReq();
+    P.reqId = reqId;
+    if (!window.Android) { if (box) box.innerHTML = '<span class="bad">原生桥不可用</span>'; return; }
+    Android.payloadList(src, reqId);
+  }
 
   window.onPayList = function (d) {
     try {
       var o = JSON.parse(d);
-      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;   // 不是本次请求的结果
+      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;
+      var box = $("pay-probe-box");
       if (!o.ok) {
-        renderInfo({ local: P.uri, parts: [] });
-        $("pay-result").style.display = "";
-        $("pay-result").innerHTML = '<div class="note bad">解析失败：' + esc(o.error) + '</div>';
+        if (box) box.innerHTML = '<span class="bad">' + esc(o.error || "解析失败") + '</span>';
         return;
       }
-      P.local = o.local || "";
-      P.parts = o.partitions || [];
-      P.picked = {};
-      for (var i = 0; i < P.parts.length; i++) if (P.parts[i].supported && !P.parts[i].needsOld) P.picked[P.parts[i].name] = 1;
-      renderInfo({ local: P.local, device: o.device, version: o.version, parts: P.parts });
+      // content:// 已被原生落地成 cache 路径，后续提取复用，避免重复复制
+      if (o.local) P.src = o.local;
+      P.parts = (o.partitions || []).map(function (p) {
+        return { name: p.name || p.partition_name, size: Number(p.size) || 0 };
+      }).filter(function (p) { return p.name; });
+
+      if (box) {
+        box.innerHTML = '<span class="good">解析成功：' + P.parts.length + ' 个分区</span>';
+      }
+      set("pay-type", o.device ? ("设备 " + o.device) : (P.name.indexOf("payload") >= 0 ? "payload.bin" : "OTA ZIP"));
+      var total = P.parts.reduce(function (a, b) { return a + (b.size || 0); }, 0);
+      set("pay-m-size", human(total));
+      set("pay-m-count", P.parts.length + " 个");
+      P.outDir = "/storage/emulated/0/Download/ModRepo/ota/" + (o.device || "ota") + "_" + Date.now();
+      set("pay-out-label", P.outDir);
+      showParts();
       renderParts();
-      $("pay-out-card").style.display = "";
-      $("pay-out-label").textContent = "files/payload/" + Date.now();
-      $("pay-conc-label").textContent = P.conc;
     } catch (e) { }
   };
 
-  window.onPayExtractStart = function () {
+  /* ---------------- 提取 ---------------- */
+
+  function queueExtract() {
+    var sel = pickedList();
+    if (!sel.length) { toast("至少选一个分区"); return; }
     P.running = true;
-    $("pay-prog-card").style.display = "";
-    $("pay-cancel").style.display = "";
-    $("pay-start").disabled = true;
-  };
+    P.jobs = {};
+    sel.forEach(function (p) { P.jobs[p.name] = { state: "queued", pct: 0 }; });
+    renderParts();
+    var st = $("pay-start"); if (st) st.disabled = true;
+    var cc = $("pay-cancel"); if (cc) cc.style.display = "";
+
+    var queue = sel.slice();
+    var active = 0;
+    var doneCount = 0;
+    var totalCount = sel.length;
+
+    function pump() {
+      while (active < P.conc && queue.length) {
+        var item = queue.shift();
+        active++;
+        runOne(item, function () {
+          active--;
+          doneCount++;
+          if (doneCount >= totalCount) finishAll();
+          else pump();
+        });
+      }
+    }
+
+    function runOne(item, next) {
+      var reqId = newReq();
+      P.jobs[item.name].reqId = reqId;
+      P.jobs[item.name].state = "running";
+      P.jobs[item.name].pct = 0;
+      renderParts();
+      Android.payloadExtract(P.src, item.name, P.outDir, P.conc, reqId);
+      // 完成回调由 onPayDone 按 reqId 分发
+      PENDING[reqId] = function (ok, err, files) {
+        var job = P.jobs[item.name];
+        job.state = ok ? "done" : (err && err.indexOf("取消") >= 0 ? "cancelled" : "failed");
+        job.pct = ok ? 100 : job.pct;
+        job.error = err || "";
+        if (ok && files && files.length) {
+          job.file = files[0].path;
+          job.bytes = files[0].size;
+        }
+        renderParts();
+        next();
+      };
+    }
+
+    function finishAll() {
+      P.running = false;
+      var st = $("pay-start"); if (st) st.disabled = false;
+      var cc = $("pay-cancel"); if (cc) cc.style.display = "none";
+      renderResult();
+    }
+
+    pump();
+  }
+
+  var PENDING = {};
+
+  function renderResult() {
+    var box = $("pay-result");
+    if (!box) return;
+    box.style.display = "";
+    var okN = 0, failN = 0;
+    var rows = P.parts.filter(function (p) { return P.jobs[p.name]; }).map(function (p) {
+      var j = P.jobs[p.name];
+      if (j.state === "done") {
+        okN++;
+        return '<div class="note good">✓ ' + esc(p.name) + '.img · ' + human(j.bytes)
+          + (CHECKSUM[p.name] ? '<br><span class="lbl" style="word-break:break-all">SHA-256 ' + esc(CHECKSUM[p.name]) + '</span>' : '')
+          + '</div>';
+      }
+      failN++;
+      return '<div class="note bad">✗ ' + esc(p.name) + '：' + esc(j.error || j.state) + '</div>';
+    });
+    box.innerHTML = '<div class="row-head"><b>提取结果</b><span class="lbl">成功 ' + okN + ' · 失败 ' + failN + '</span></div>'
+      + rows.join("")
+      + (okN ? '<div class="note">输出目录：' + esc(P.outDir) + '</div>' : '');
+  }
+
+  /* ---------------- 事件 ---------------- */
 
   window.onPayProgress = function (d) {
-    var p = String(d || "").split("|");
-    if (p[3] && P.reqId && p[3] !== P.reqId) return;
-    var pct = parseInt(p[1], 10) || 0;
-    $("pay-prog-label").textContent = pct + "%" + (p[2] ? " · " + p[2] : "");
-    $("pay-prog-bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
-  };
-
-  window.onPayState = function (d) {
     try {
-      var o = JSON.parse(d);
-      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;
-      var lbl = { queued: "排队中", running: "提取中", cancelling: "正在取消", cancelled: "已取消", failed: "失败", completed: "完成" };
-      var el = $("pay-prog-label");
-      if (el && o.state !== "running") el.textContent = (lbl[o.state] || o.state) + (o.error ? " · " + o.error : "");
-      if (o.state === "completed" || o.state === "failed" || o.state === "cancelled") {
-        P.running = false;
-        $("pay-cancel").style.display = "none";
-        $("pay-start").disabled = false;
+      var s = String(d || "");
+      var seg = s.split("|");
+      var pct = parseInt(seg[1], 10);
+      var reqId = seg[3];
+      if (!reqId) return;
+      for (var n in P.jobs) {
+        if (P.jobs[n].reqId === reqId) {
+          if (!isNaN(pct) && pct >= 0) P.jobs[n].pct = pct;
+          P.jobs[n].state = "running";
+          renderParts();
+          break;
+        }
       }
     } catch (e) { }
   };
 
   window.onPayDone = function (d) {
-    try { var j = JSON.parse(d); if (j.reqId && P.reqId && j.reqId !== P.reqId) return; } catch (e) { }
-    P.running = false;
-    $("pay-cancel").style.display = "none";
-    $("pay-start").disabled = false;
-    try { showResult(JSON.parse(d)); } catch (e) { }
+    try {
+      var o = JSON.parse(d);
+      var reqId = o.reqId || "";
+      var cb = PENDING[reqId];
+      if (cb) {
+        delete PENDING[reqId];
+        var files = [];
+        try { files = JSON.parse(o.files || "[]"); } catch (e) { files = []; }
+        if (o.ok) {
+          files.forEach(function (f) {
+            if (f && f.sha256) CHECKSUM[f.name.replace(/\.img$/, "")] = f.sha256;
+          });
+        }
+        cb(o.ok, o.error || "", files);
+      }
+    } catch (e) { }
   };
 
-  // ---- 绑定 ----
+  window.onPayState = function (d) {
+    try {
+      var o = JSON.parse(d);
+      if (!o.reqId) return;
+      for (var n in P.jobs) {
+        if (P.jobs[n].reqId === o.reqId) {
+          if (o.state === "failed") P.jobs[n].state = "failed";
+          renderParts();
+          break;
+        }
+      }
+    } catch (e) { }
+  };
+
+  window.onOtaPicked = function (d) {
+    // 本地文件：content:// 需要先落地，Bridge 已处理 localize
+    try {
+      var o = JSON.parse(d || "{}");
+      var uri = o.uri || o.path || "";
+      if (!uri) return;
+      startParse(uri, false, o.name || "本地文件");
+    } catch (e) { }
+  };
+
+  /* ---------------- 绑定 ---------------- */
 
   document.addEventListener("DOMContentLoaded", function () {
-    var pk = $("pay-pick"), ps = $("pay-parse"), st = $("pay-start"), cc = $("pay-cancel");
-    var pb = $("pay-probe");
-    if (pb) pb.addEventListener("click", function () {
-      var u = ($("pay-url") && $("pay-url").value || "").trim();
-      if (!/^https?:\/\//i.test(u)) { alert("先填 http(s) 直链"); return; }
-      P.reqId = newReq();
-      var box = $("pay-probe-box");
-      box.style.display = "";
-      probeT0 = Date.now();
-      box.innerHTML = '<span class="lbl">探测中 0.0s…</span>';
-      stopProbeTimer();
-      probeTimer = setInterval(function () {
-        var s = ((Date.now() - probeT0) / 1000).toFixed(1);
-        box.innerHTML = '<span class="lbl">探测中 ' + s + 's…（只读响应头，不下载文件）</span>';
-        if (Date.now() - probeT0 > 12000) {
-          stopProbeTimer();
-          box.innerHTML = '<span class="bad">探测超时。这类大文件服务端响应头可能要好几秒，'
-            + '可以稍后重试，或直接把链接粘到「下载」里。</span>';
-        }
-      }, 100);
-      if (window.Android) Android.probeUrl(u, P.reqId);
-    });
-
     var pu = $("pay-parse-url");
-    if (pu) pu.addEventListener("click", function () {
+    if (pu) pu.onclick = function () {
       var u = ($("pay-url") && $("pay-url").value || "").trim();
-      if (!/^https?:\/\//i.test(u)) { alert("先填 http(s) 直链"); return; }
-      P.uri = u; P.local = u;
-      $("pay-src-label").textContent = u;
-      $("pay-result").style.display = "none";
-      $("pay-info").style.display = "";
-      $("pay-info").innerHTML = '<div class="note">读取远程目录中…（按需分块，不整包下载）</div>';
-      P.reqId = newReq();
-      if (window.Android) Android.payloadList(u, P.reqId);
-    });
-    if (pk) pk.addEventListener("click", function () { if (window.Android) Android.payloadPick(); });
-    if (ps) ps.addEventListener("click", function () {
-      if (!P.uri) return;
-      $("pay-result").style.display = "none";
-      $("pay-info").style.display = "";
-      $("pay-info").innerHTML = '<div class="note">解析中…</div>';
-      P.reqId = newReq();
-      if (window.Android) Android.payloadList(P.uri, P.reqId);
-    });
-    if (st) st.addEventListener("click", function () {
-      if (!P.local) return;
-      var names = [];
-      for (var k in P.picked) if (P.picked[k]) names.push(k);
-      if (!names.length) { alert("至少选一个分区"); return; }
-      var total = 0;
-      for (var i = 0; i < P.parts.length; i++) if (P.picked[P.parts[i].name]) total += P.parts[i].size;
-      if (!confirm("将提取 " + names.length + " 个分区，约 " + human(total) + "\n\n只读操作，不会修改手机分区。继续？")) return;
-      var base = "/storage/emulated/0/Download/ModRepo/payload/" + Date.now();
-      P.outDir = base;
-      P.reqId = newReq();
-      if (window.Android) Android.payloadExtract(P.local, names.join(","), base, P.conc, P.reqId);
-    });
-    if (cc) cc.addEventListener("click", function () { if (window.Android) Android.payloadCancel(); });
+      if (!/^https?:\/\//i.test(u)) { toast("先填 http(s) 直链"); return; }
+      startParse(u, true, u.split("/").pop() || u);
+    };
 
-    var sel = $("pay-selall"), non = $("pay-selnone");
-    if (sel) sel.addEventListener("click", function () {
-      P.picked = {};
-      for (var i = 0; i < P.parts.length; i++) if (P.parts[i].supported && !P.parts[i].needsOld) P.picked[P.parts[i].name] = 1;
+    var pk = $("pay-pick");
+    if (pk) pk.onclick = function () { if (window.Android) Android.payloadPick(); };
+
+    var sa = $("pay-selall");
+    if (sa) sa.onclick = function () {
+      P.parts.forEach(function (p) { P.picked[p.name] = true; });
       renderParts();
-    });
-    if (non) non.addEventListener("click", function () { P.picked = {}; renderParts(); });
+    };
+    var sn = $("pay-selnone");
+    if (sn) sn.onclick = function () { P.picked = {}; renderParts(); };
 
-    var mi = $("pay-conc-minus"), pl = $("pay-conc-plus");
-    if (mi) mi.addEventListener("click", function () { P.conc = Math.max(1, P.conc - 1); $("pay-conc-label").textContent = P.conc; });
-    if (pl) pl.addEventListener("click", function () { P.conc = Math.min(8, P.conc + 1); $("pay-conc-label").textContent = P.conc; });
+    var mi = $("pay-conc-minus");
+    if (mi) mi.onclick = function () {
+      P.conc = Math.max(1, P.conc - 1);
+      set("pay-conc-label", P.conc);
+    };
+    var pl = $("pay-conc-plus");
+    if (pl) pl.onclick = function () {
+      P.conc = Math.min(8, P.conc + 1);
+      set("pay-conc-label", P.conc);
+    };
+
+    var st = $("pay-start");
+    if (st) st.onclick = function () {
+      if (!P.src) { toast("先解析来源"); return; }
+      queueExtract();
+    };
+
+    var cc = $("pay-cancel");
+    if (cc) cc.onclick = function () {
+      if (window.Android && Android.payloadCancel) Android.payloadCancel();
+      toast("已请求取消");
+    };
   });
 })();
 

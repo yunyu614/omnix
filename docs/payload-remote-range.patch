@@ -12,10 +12,10 @@ index c8e013b..2f70e5e 100644
  	github.com/andybalholm/brotli v1.2.2
 diff --git a/payload/http_reader.go b/payload/http_reader.go
 new file mode 100644
-index 0000000..e0ac3a9
+index 0000000..9b5d27d
 --- /dev/null
 +++ b/payload/http_reader.go
-@@ -0,0 +1,275 @@
+@@ -0,0 +1,293 @@
 +package payload
 +
 +import (
@@ -44,6 +44,8 @@ index 0000000..e0ac3a9
 +type HTTPReaderAt struct {
 +	url    string
 +	size   int64
++	etag   string   // 源文件指纹；CDN 换源后 If-Range 会失败，避免拼出错镜像
++	lastMod string
 +	client *http.Client
 +
 +	mu    sync.Mutex
@@ -98,6 +100,8 @@ index 0000000..e0ac3a9
 +				return nil, fmt.Errorf("无法解析文件大小: %s", cr)
 +			}
 +			h.size = n
++			h.etag = resp.Header.Get("ETag")
++			h.lastMod = resp.Header.Get("Last-Modified")
 +			return h, nil
 +		}
 +		return nil, fmt.Errorf("响应缺少 Content-Range")
@@ -134,6 +138,8 @@ index 0000000..e0ac3a9
 +	if n <= 0 {
 +		return 0, false
 +	}
++	h.etag = resp.Header.Get("ETag")
++	h.lastMod = resp.Header.Get("Last-Modified")
 +	return n, true
 +}
 +
@@ -259,6 +265,13 @@ index 0000000..e0ac3a9
 +		}
 +		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
 +		req.Header.Set("User-Agent", "Omnix/2.5 (payload)")
++		// 源文件一旦变化，If-Range 会让服务器返回 200 全量，这里必须拒绝，
++		// 否则会把不同版本的数据块拼进同一个镜像
++		if h.etag != "" {
++			req.Header.Set("If-Range", h.etag)
++		} else if h.lastMod != "" {
++			req.Header.Set("If-Range", h.lastMod)
++		}
 +		client := *h.client
 +		client.Timeout = 30 * time.Second
 +		resp, err := client.Do(req)
@@ -266,7 +279,12 @@ index 0000000..e0ac3a9
 +			lastErr = err
 +			continue
 +		}
-+		if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
++		if resp.StatusCode == http.StatusOK {
++			// 带了 If-Range 还返回 200：远端内容已变
++			resp.Body.Close()
++			return nil, fmt.Errorf("源文件已在远端被替换（ETag 变化），请重新解析后再提取")
++		}
++		if resp.StatusCode != http.StatusPartialContent {
 +			resp.Body.Close()
 +			lastErr = fmt.Errorf("Range 请求返回 %d", resp.StatusCode)
 +			continue

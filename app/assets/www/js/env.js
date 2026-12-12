@@ -29,7 +29,8 @@ function fillEnv(e) {
   const ring = $("root-ring");
   if (ring) {
     const pct = root ? 100 : 0;
-    ring.style.strokeDashoffset = String(264 - 264 * pct / 100);
+    // 新环形 r=32 → 周长 2πr ≈ 201
+    ring.style.strokeDashoffset = String(201 - 201 * pct / 100);
     ring.style.stroke = root ? "var(--acc1)" : "var(--mut)";
   }
   set("set-hero-sub", "Omnix " + (A.version ? A.version() : "") + " · " + (mgrs.length ? mgrs[0].name : "无 Root"));
@@ -38,7 +39,8 @@ function fillEnv(e) {
   set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("d-fp", e.fp || "未识别");
   set("health-at", "更新于 " + new Date().toLocaleTimeString());
-  set("d-android", "Android " + (e.android || "未识别"));
+  set("d-android", e.android || "—");
+  set("home-rom", [e.rom, e.vendorLabel].filter(Boolean).join(" · ") || "—");
   set("d-kernel", e.kernel);
   set("d-abi", e.abi);
   set("d-ram", e.ram);

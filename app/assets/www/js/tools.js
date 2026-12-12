@@ -11,7 +11,7 @@ const MANAGERS = [
 
 /* 工具：不分类，平铺一行两个 */
 const TOOLS = [
-  { id: "payload",    icon: "🗜", n: "ROM 分区提取", d: "OTA ZIP / payload.bin 只读提取" },
+  { id: "payload",    icon: "🗜", n: "在线 OTA 分区提取", d: "远程 ZIP 直读 · 单/多分区" },
   { id: "part",       icon: "💽", n: "镜像分区",     d: "分区导出 / 刷入 · by-name 表" },
   { id: "font",       icon: "🧬", n: "字库备份",     d: "persist / modem / nvdata" },
   { id: "appbackup",  icon: "📤", n: "应用备份",     d: "导出安装包（含 split）" },

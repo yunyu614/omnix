@@ -1112,6 +1112,8 @@ final class Bridge {
                             }
                         }
                         o.put("partitions", arr);
+                        o.put("device", device == null ? "" : device);
+                        o.put("version", version == null ? "" : version);
                         o.put("local", local);
                         o.put("reqId", reqId == null ? "" : reqId);
                         host.emit("pay_list", o.toString());
