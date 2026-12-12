@@ -202,36 +202,69 @@ final class Bridge {
     }
 
     /** 下载到 Download/ModRepo/name，进度推 dlp */
-    @JavascriptInterface public void fetchFile(final String id, final String url, final String name) {
+    /** 统一多线程下载引擎（懒加载） */
+    private com.dsh.modrepo.download.DownloadEngine dlEngine;
+
+    private synchronized com.dsh.modrepo.download.DownloadEngine engine() {
+        if (dlEngine == null) {
+            dlEngine = new com.dsh.modrepo.download.DownloadEngine(
+                    new File(host.getFilesDir(), "dl"),
+                    new com.dsh.modrepo.download.DownloadEngine.Listener() {
+                        public void onProgress(com.dsh.modrepo.download.DownloadTask t) {
+                            try {
+                                JSONObject o = new JSONObject();
+                                o.put("id", t.id);
+                                o.put("done", t.downloadedBytes);
+                                o.put("total", t.totalBytes);
+                                o.put("speed", t.speedBytesPerSec);
+                                o.put("threads", t.threadCount);
+                                host.emit("dlp", o.toString());
+                            } catch (Exception ignored) {}
+                        }
+                        public void onState(com.dsh.modrepo.download.DownloadTask t) {
+                            try {
+                                JSONObject o = t.toJson();
+                                host.emit("dlt", o.toString());
+                            } catch (Exception ignored) {}
+                        }
+                    });
+        }
+        return dlEngine;
+    }
+
+    /**
+     * 下载文件 —— 走统一多线程引擎，不再用 Net.download。
+     *
+     * 返回 taskId（同步），进度通过 dlp 事件推送，状态通过 dlt 事件推送。
+     */
+    @JavascriptInterface public String fetchFile(final String id, final String url, final String name) {
         if (name == null || name.contains("/") || name.contains("..")) {
             emitDl(id, false, "文件名非法", "", 0);
-            return;
+            return "";
         }
-        host.bg(new Runnable() { public void run() {
-            File dir = new File(DL_DIR);
-            dir.mkdirs();
-            final File dest = new File(dir, name);
-            String r = Net.download(url, dest, new Net.Progress() {
-                public void on(long done, long total) {
-                    try {
-                        JSONObject o = new JSONObject();
-                        o.put("id", id);
-                        o.put("done", done);
-                        o.put("total", total);
-                        host.emit("dlp", o.toString());
-                    } catch (Exception ignored) {}
-                }
-            });
-            if (r.startsWith("ok")) {
-                String[] p = r.split("\u0001");
-                emitDl(id, true, "", p.length > 1 ? p[1] : dest.getAbsolutePath(),
-                        p.length > 2 ? parseLong(p[2]) : dest.length());
-            } else {
-                String[] p = r.split("\u0001");
-                emitDl(id, false, p.length > 1 ? p[1] : "下载失败", "", 0);
-            }
-        }});
+        File dir = new File(DL_DIR);
+        dir.mkdirs();
+        File dest = new File(dir, name);
+        com.dsh.modrepo.download.DownloadTask t = engine().enqueue(url, dest, name, "repo");
+        // 用外部传入的 id 做 UI 关联，任务内部 id 另存
+        engine().start(t.id);
+        emitDl(id, true, "", dest.getAbsolutePath(), 0);
+        return t.id;
     }
+
+    /** 下载任务列表（全部） */
+    @JavascriptInterface public String downloadList() {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (com.dsh.modrepo.download.DownloadTask t : engine().getAll()) {
+            arr.put(t.toJson());
+        }
+        return arr.toString();
+    }
+
+    @JavascriptInterface public void downloadPause(String taskId) { engine().pause(taskId); }
+    @JavascriptInterface public void downloadResume(String taskId) { engine().resume(taskId); }
+    @JavascriptInterface public void downloadCancel(String taskId) { engine().cancel(taskId); }
+    @JavascriptInterface public void downloadThreads(int n) { engine().setThreads(n); }
 
     private void emitDl(String id, boolean ok, String err, String path, long size) {
         try {
@@ -494,15 +527,85 @@ final class Bridge {
         }
     }
 
+    /**
+     * 安装 APK —— 默认走图形安装器，不再用 Root 静默安装。
+     *
+     * 顺序：图形安装器 → PackageInstaller Session → 失败返回原因。
+     * Root 静默安装单独暴露为 installApkRoot()，需要用户显式选择。
+     */
     @JavascriptInterface public void installApk(final String path) {
+        final File f = path == null ? null : new File(path);
+        if (f == null || !f.isFile()) {
+            emitInstalled(path, false, "文件不存在");
+            return;
+        }
+        if (!f.getName().toLowerCase().endsWith(".apk")) {
+            emitInstalled(path, false, "不是 APK 文件");
+            return;
+        }
+        host.runOnUiThread(new Runnable() { public void run() {
+            String err = com.dsh.modrepo.installer.ApkInstaller.openGraphic(host, f);
+            if (err == null) {
+                // 已弹安装器，结果由系统负责，这里只回报「已发起」
+                emitInstalled(path, true, "已打开系统安装器");
+                return;
+            }
+            // 图形安装器不可用，降级到 PackageInstaller
+            com.dsh.modrepo.installer.ApkInstaller.installViaSession(host, f,
+                    new com.dsh.modrepo.installer.ApkInstaller.Result() {
+                        public void on(boolean ok, String msg) {
+                            emitInstalled(path, ok, msg);
+                        }
+                    });
+        }});
+    }
+
+    /** Root 静默安装（高级备选，需用户显式选择） */
+    @JavascriptInterface public void installApkRoot(final String path) {
         if (path == null || !new File(path).isFile()) {
             emitInstalled(path, false, "文件不存在");
             return;
         }
         host.bg(new Runnable() { public void run() {
+            String pkg = com.dsh.modrepo.installer.InstallVerifier.packageNameOf(host, new File(path));
             Shell.Run r = Shell.su("pm install -r " + Shell.q(path) + " 2>&1", 180000);
-            boolean ok = r.has("success") || r.has("成功");
-            emitInstalled(path, ok, r.out);
+            if (!r.has("success")) {
+                emitInstalled(path, false, "pm install 失败: " + r.out);
+                return;
+            }
+            // shell 说 success 不算，得能查到包
+            String v = com.dsh.modrepo.installer.InstallVerifier.verifyApk(host, pkg);
+            emitInstalled(path, v == null, v == null ? "已安装 " + pkg : v);
+        }});
+    }
+
+    /** 文件类型（apk/module/mtz/zip/other），给 UI 决定按钮文案 */
+    @JavascriptInterface public String fileKind(String path) {
+        if (path == null) return "other";
+        return com.dsh.modrepo.installer.InstallerResolver.kind(new File(path));
+    }
+
+    /** 按类型分流：APK 走安装器，模块走 Root 安装，MTZ 走主题导入，其他走打开 */
+    @JavascriptInterface public void openFile(final String path) {
+        final File f = path == null ? null : new File(path);
+        if (f == null || !f.isFile()) {
+            emitInstalled(path, false, "文件不存在");
+            return;
+        }
+        final String k = com.dsh.modrepo.installer.InstallerResolver.kind(f);
+        if (com.dsh.modrepo.installer.InstallerResolver.KIND_APK.equals(k)) {
+            installApk(path);
+            return;
+        }
+        if (com.dsh.modrepo.installer.InstallerResolver.KIND_MODULE.equals(k)) {
+            installZip(path);
+            return;
+        }
+        host.runOnUiThread(new Runnable() { public void run() {
+            String err = com.dsh.modrepo.installer.InstallerResolver.KIND_MTZ.equals(k)
+                    ? com.dsh.modrepo.installer.InstallerResolver.importMtz(host, f)
+                    : com.dsh.modrepo.installer.InstallerResolver.openWith(host, f);
+            if (err != null) emitInstalled(path, false, err);
         }});
     }
 

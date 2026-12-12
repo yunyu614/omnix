@@ -667,6 +667,41 @@ function scheduleDlRender() {
 
 function onDl(d, ev) {
   const cur = S.dlAct[d.id];
+  if (ev === "dlt") {
+    // 新引擎的任务状态事件：state 字段
+    if (cur) {
+      cur.done = d.done; cur.total = d.total;
+      cur.state = d.state || "";
+      cur.speed = d.speed || 0;
+      cur.threads = d.threads || 0;
+      cur.error = d.error || "";
+      scheduleDlRender();
+    }
+    if (d.state === "done") {
+      delete S.dlAct[d.id];
+      const name = (d.path || "").split("/").pop();
+      S.dlHist.unshift({
+        name: name, path: d.path, size: Number(d.total) || 0,
+        time: timeLabel(Date.now()), ok: true
+      });
+      saveHist(); renderDl(); refreshLocal();
+      const w = dlWaiters.get(d.id);
+      dlWaiters.delete(d.id);
+      if (w) w({ ok: true, path: d.path });
+      else askInstall(d.path, name);
+    } else if (d.state === "failed") {
+      delete S.dlAct[d.id];
+      toast("下载失败：" + (d.error || "未知"));
+      const w = dlWaiters.get(d.id);
+      dlWaiters.delete(d.id);
+      renderDl();
+      if (w) w({ ok: false, err: d.error });
+    } else if (d.state === "canceled" || d.state === "paused") {
+      delete S.dlAct[d.id];
+      renderDl();
+    }
+    return;
+  }
   if (ev === "dlp") {
     if (cur) { cur.done = d.done; cur.total = d.total; scheduleDlRender(); }
     return;

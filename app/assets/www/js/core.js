@@ -308,6 +308,7 @@ const EVENTS = {
   http:      d => onHttp(d),
   dl:        d => onDl(d, "dl"),
   dlp:       d => onDl(d, "dlp"),
+  dlt:       d => onDl(d, "dlt"),
   sys:       d => onSys(d),
   installed: d => onInstalled(d),
   frozen:    d => onFrozen(d),

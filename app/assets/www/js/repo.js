@@ -688,12 +688,20 @@ async function ghFile(repo, path) {
 
 function dlStart(url, name) {
   return new Promise(resolve => {
-    const id = "d" + (++seq);
-    S.dlAct[id] = { id: id, name: name, url: url, done: 0, total: 0, status: "下载中" };
+    const uiId = "d" + (++seq);
+    S.dlAct[uiId] = { id: uiId, name: name, url: url, done: 0, total: 0, status: "下载中" };
     renderDl();
-    dlWaiters.set(id, resolve);
-    if (!A.fetchFile) { delete S.dlAct[id]; resolve({ ok: false, err: "原生桥不可用" }); return; }
-    A.fetchFile(id, url, name);
+    if (!A.fetchFile) { delete S.dlAct[uiId]; resolve({ ok: false, err: "原生桥不可用" }); return; }
+    // 新引擎返回任务 ID；UI 状态以任务 ID 为 key，和 dlp/dlt 事件对齐
+    const taskId = A.fetchFile(uiId, url, name);
+    if (taskId && taskId !== uiId) {
+      // 迁移到 taskId 下，等待原生事件
+      S.dlAct[taskId] = S.dlAct[uiId] || { id: taskId, name: name, url: url, done: 0, total: 0, status: "下载中" };
+      delete S.dlAct[uiId];
+      dlWaiters.set(taskId, resolve);
+    } else {
+      dlWaiters.set(uiId, resolve);
+    }
   });
 }
 

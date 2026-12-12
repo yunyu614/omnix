@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     package="com.dsh.modrepo"
-    android:versionCode="92"
-    android:versionName="2.4.9">
+    android:versionCode="93"
+    android:versionName="2.5.0">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28"/>
 
@@ -132,5 +132,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity-alias>
+
+        <provider
+            android:name=".installer.FileProviderCompat"
+            android:authorities="com.dsh.modrepo.files"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
+
+        <receiver
+            android:name=".installer.InstallResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.dsh.modrepo.INSTALL_RESULT"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
