@@ -1003,6 +1003,8 @@ final class Bridge {
 
     @JavascriptInterface public void payloadPick() { host.pickOta(); }
 
+    @JavascriptInterface public void fwPick() { host.pickFirmware(); }
+
     /** 解析 payload 或 OTA zip，返回分区表 JSON。 */
     @JavascriptInterface public void payloadList(final String uriStr) {
         payloadList(uriStr, "");
@@ -1212,5 +1214,92 @@ final class Bridge {
         } catch (Throwable e) {
             return "{\"manager\":\"探测失败\",\"unsupported\":[\"" + e.getClass().getSimpleName() + "\"]}";
         }
+    }
+
+    // ---- Fastboot / Factory 镜像提取 ----
+
+    private final java.util.concurrent.ExecutorService fwPool =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
+
+    /** 列出 Fastboot ROM（tgz/tar）或 Factory ZIP 内的镜像条目 */
+    @JavascriptInterface public void fwList(final String path, final String reqId) {
+        fwPool.execute(new Runnable() {
+            public void run() {
+                try {
+                    final String local;
+                    if (path.startsWith("content://")) {
+                        local = pe().localize(android.net.Uri.parse(path), ctx.getCacheDir(), null);
+                    } else {
+                        local = path;
+                    }
+                    File f = new File(local);
+                    java.util.List<com.dsh.modrepo.firmware.FirmwareExtractor.Item> items =
+                            com.dsh.modrepo.firmware.FirmwareExtractor.list(f);
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (com.dsh.modrepo.firmware.FirmwareExtractor.Item it : items) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("path", it.path);
+                        o.put("size", it.size);
+                        o.put("image", it.image);
+                        arr.put(o);
+                    }
+                    org.json.JSONObject res = new org.json.JSONObject();
+                    res.put("ok", true);
+                    res.put("reqId", reqId == null ? "" : reqId);
+                    res.put("local", local);
+                    res.put("items", arr);
+                    host.emit("fw_list", res.toString());
+                } catch (Throwable e) {
+                    host.emit("fw_list", "{\"ok\":false,\"reqId\":\"" + (reqId == null ? "" : reqId)
+                            + "\",\"error\":\"" + escJson(e.getMessage()) + "\"}");
+                }
+            }
+        });
+    }
+
+    /** 提取选中的镜像条目 */
+    @JavascriptInterface public void fwExtract(final String path, final String csv,
+                                               final String outDir, final String reqId) {
+        fwPool.execute(new Runnable() {
+            public void run() {
+                try {
+                    java.util.List<String> names = new java.util.ArrayList<String>();
+                    if (csv != null) {
+                        for (String x : csv.split(",")) {
+                            String t = x.trim();
+                            if (!t.isEmpty()) names.add(t);
+                        }
+                    }
+                    final String local = path.startsWith("content://")
+                            ? pe().localize(android.net.Uri.parse(path), ctx.getCacheDir(), null)
+                            : path;
+                    java.util.List<com.dsh.modrepo.firmware.FirmwareExtractor.Result> rs =
+                            com.dsh.modrepo.firmware.FirmwareExtractor.extract(
+                                    new File(local), names, new File(outDir));
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    for (com.dsh.modrepo.firmware.FirmwareExtractor.Result r : rs) {
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("path", r.path);
+                        o.put("file", r.file == null ? "" : r.file.getAbsolutePath());
+                        o.put("bytes", r.bytes);
+                        o.put("error", r.error == null ? "" : r.error);
+                        arr.put(o);
+                    }
+                    org.json.JSONObject res = new org.json.JSONObject();
+                    res.put("ok", true);
+                    res.put("reqId", reqId == null ? "" : reqId);
+                    res.put("results", arr);
+                    host.emit("fw_done", res.toString());
+                } catch (Throwable e) {
+                    host.emit("fw_done", "{\"ok\":false,\"reqId\":\"" + (reqId == null ? "" : reqId)
+                            + "\",\"error\":\"" + escJson(e.getMessage()) + "\"}");
+                }
+            }
+        });
+    }
+
+    private static String escJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
     }
 }

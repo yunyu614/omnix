@@ -237,3 +237,96 @@
     if (pl) pl.addEventListener("click", function () { P.conc = Math.min(8, P.conc + 1); $("pay-conc-label").textContent = P.conc; });
   });
 })();
+
+/* ---- Fastboot / Factory 镜像提取 ---- */
+(function () {
+  var F = { uri: "", path: "", items: [], picked: {}, reqId: "" };
+  function $(id) { return document.getElementById(id); }
+  function newReq() { return "f" + Date.now() + Math.random().toString(36).slice(2, 6); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function render() {
+    var box = $("fw-list");
+    if (!box) return;
+    if (!F.items.length) { box.innerHTML = '<div class="note">没有可提取的条目</div>'; box.style.display = ""; return; }
+    var h = "";
+    for (var i = 0; i < F.items.length; i++) {
+      var it = F.items[i];
+      var on = !!F.picked[it.path];
+      var tag = it.image ? ' <span class="tag">镜像</span>' : "";
+      h += '<label class="row chk"><input type="checkbox" data-fw="' + esc(it.path) + '"' + (on ? " checked" : "") + '>' +
+        '<span class="grow"><b>' + esc(it.path) + '</b><small>' + (it.size > 0 ? human(it.size) : "大小未知") + tag + '</small></span></label>';
+    }
+    box.innerHTML = h;
+    box.style.display = "";
+    var cbs = box.querySelectorAll("input[data-fw]");
+    for (var j = 0; j < cbs.length; j++) {
+      cbs[j].addEventListener("change", function () {
+        var p = this.getAttribute("data-fw");
+        if (this.checked) F.picked[p] = 1; else delete F.picked[p];
+      });
+    }
+    $("fw-actions").style.display = "";
+  }
+
+  window.onFwPicked = function (d) {
+    try {
+      var o = JSON.parse(d);
+      F.uri = o.uri || "";
+      $("fw-src-label").textContent = F.uri;
+      F.path = "";
+      F.items = []; F.picked = {};
+      $("fw-list").style.display = "none";
+      $("fw-actions").style.display = "none";
+      $("fw-result").innerHTML = '<span class="lbl">读取中…</span>';
+      // 本地 URI 需要先复制到 cache，复用 payload 的 localize：通过 payloadList 不合适，
+      // 这里交给原生 fwList 处理 content:// 时需要本地路径，所以先让用户走 OTA 本地化
+      if (window.Android) Android.fwList(F.uri, newReq());
+    } catch (e) { }
+  };
+
+  window.onFwList = function (d) {
+    try {
+      var o = JSON.parse(d);
+      if (!o.ok) { $("fw-result").innerHTML = '<span class="bad">' + esc(o.error || "读取失败") + '</span>'; return; }
+      F.items = o.items || [];
+      F.path = o.local || "";
+      F.picked = {};
+      for (var i = 0; i < F.items.length; i++) if (F.items[i].image) F.picked[F.items[i].path] = 1;
+      $("fw-result").innerHTML = '共 ' + F.items.length + ' 个条目，已默认勾选镜像';
+      render();
+    } catch (e) { }
+  };
+
+  window.onFwDone = function (d) {
+    try {
+      var o = JSON.parse(d);
+      var box = $("fw-result");
+      if (!o.ok) { box.innerHTML = '<span class="bad">' + esc(o.error || "提取失败") + '</span>'; return; }
+      var rs = o.results || [];
+      var okN = 0, h = "";
+      for (var i = 0; i < rs.length; i++) {
+        var r = rs[i];
+        if (r.error) h += '<div class="note bad">' + esc(r.path) + '：' + esc(r.error) + '</div>';
+        else { okN++; h += '<div class="note good">' + esc(r.path) + ' → ' + human(r.bytes) + '</div>'; }
+      }
+      box.innerHTML = '<b>完成 ' + okN + '/' + rs.length + '</b><br>' + h;
+    } catch (e) { }
+  };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var pk = $("fw-pick");
+    if (pk) pk.addEventListener("click", function () { if (window.Android) Android.fwPick(); });
+    var ex = $("fw-extract");
+    if (ex) ex.addEventListener("click", function () {
+      var names = [];
+      for (var k in F.picked) if (F.picked[k]) names.push(k);
+      if (!names.length) { alert("至少选一个条目"); return; }
+      var base = "/storage/emulated/0/Download/ModRepo/firmware/" + Date.now();
+      F.reqId = newReq();
+      $("fw-result").innerHTML = '<span class="lbl">提取中…</span>';
+      if (!F.path) { alert("请先重新选择固件包"); return; }
+      if (window.Android) Android.fwExtract(F.path, names.join(","), base, F.reqId);
+    });
+  });
+})();

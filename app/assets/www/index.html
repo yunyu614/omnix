@@ -288,6 +288,20 @@
       <div class="progress"><i id="pay-prog-bar" style="width:0%"></i></div>
     </div>
     <div class="card" id="pay-result" style="display:none"></div>
+
+    <div class="card" id="fw-card">
+      <div class="row-head"><b>Fastboot / Factory 镜像提取</b></div>
+      <div class="note">选择本地的 tgz / tar / zip 固件包，列出里面的镜像，按需提取。</div>
+      <div class="card-actions">
+        <button class="btn sm" id="fw-pick">选择固件包</button>
+      </div>
+      <div class="note" id="fw-src-label">未选择</div>
+      <div id="fw-list" class="list" style="display:none"></div>
+      <div class="card-actions" id="fw-actions" style="display:none">
+        <button class="btn sm" id="fw-extract">提取选中</button>
+      </div>
+      <div id="fw-result" class="note"></div>
+    </div>
   </section>
 
   <section class="page" id="p-theme-maker">
