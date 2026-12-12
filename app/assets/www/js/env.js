@@ -12,7 +12,8 @@ function fillEnv(e) {
   const mgr = mgrs[0];
   // 首页重构为信息面板后不再渲染管理器图标（mgr-icon/mgr-fallback/mgr-dot 已移除）
 
-  set("e-mgr", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
+  // 环形里空间只有 64px，只放第一个管理器名，避免被截成 "Kern..."
+  set("e-mgr", mgr ? mgr.name : (root ? "未知" : "无"));
   set("e-mgrver", mgrs.length ? mgrs[0].ver : "—");
   set("e-selinux", e.selinux);
   const romTxt = (e.romName && e.romName.trim()) ? e.romName.trim() : (e.rom || "—");

@@ -20,6 +20,13 @@ else
   fail "JS 加载异常（见 build-logs/jsload.log）"
 fi
 
+echo "[1c] 渲染冒烟（假数据驱动关键渲染函数）"
+if node test/smoke.js > build-logs/smoke.log 2>&1; then
+  pass "fillEnv / perms / health / mods / dl / tools"
+else
+  fail "渲染冒烟（见 build-logs/smoke.log）"
+fi
+
 echo "[2] 禁止 Java lambda / 方法引用（no-desugaring）"
 LAM=$(grep -rn --include="*.java" -E '(\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)\s*->|::' app/src 2>/dev/null | grep -v '^\s*//' | wc -l)
 [ "$LAM" -eq 0 ] && pass "无 lambda/方法引用" || fail "发现 $LAM 处 lambda/方法引用"

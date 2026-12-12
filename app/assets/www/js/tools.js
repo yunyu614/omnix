@@ -622,6 +622,8 @@ function syncDownloadTasks() {
 
 function renderDl() {
   const act = Object.keys(S.dlAct).map(k => S.dlAct[k]);
+  // 首页状态摘要里的「进行中任务」
+  set("home-task", String(act.filter(k => k && k.state !== "paused").length || 0));
   const badge = $("dl-badge"), pill = $("dl-pill");
   if (badge) {
     badge.style.display = act.length > 1 ? "" : "none";
