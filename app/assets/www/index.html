@@ -85,6 +85,17 @@
 
   <!-- 模块仓库 -->
   <section class="page" id="p-mod">
+    <details class="fold">
+      <summary>模块简介翻译</summary>
+      <div class="card">
+        <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内必应 / 国外 Google，自动回退</span></div></div>
+        <div class="seg" id="seg-tr">
+          <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
+        </div>
+        <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b></div></div>
+        <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
+      </div>
+    </details>
     <div class="srcseg" id="seg-tab">
       <button data-v="mod" class="on">模块</button>
       <button data-v="lsp">LSP 模块</button>
@@ -125,6 +136,17 @@
 
   <!-- 下载器 -->
   <section class="page" id="p-dl">
+    <details class="fold">
+      <summary>下载设置</summary>
+      <div class="card">
+        <div class="set-row"><div class="set-l"><b>线程数</b><span class="lbl" id="set-threads-label">8</span></div></div>
+        <div class="seg" id="seg-threads">
+          <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button>
+        </div>
+        <div class="set-row mt"><div class="set-l"><b>下载目录</b><span class="lbl" id="set-dldir">Download/ModRepo</span></div></div>
+        <div class="set-row mt"><div class="set-l"><b>缓存</b><span class="lbl" id="set-cache">—</span></div><button class="btn sm ghost" id="btn-clear-cache">清理</button></div>
+      </div>
+    </details>
     <h2 class="sec first">正在下载</h2>
     <div id="dl-active"><div class="glass card"><div class="empty">没有正在进行的下载</div></div></div>
     <h2 class="sec">历史记录 <span class="tag" id="dl-clear">清空</span></h2>
@@ -179,6 +201,13 @@
       <button class="chip" data-v="user">用户应用</button>
       <button class="chip" data-v="sys">系统应用</button>
     </div>
+    <details class="fold">
+      <summary>冻结方式（自动判断不准时手动指定）</summary>
+      <div class="seg" id="seg-freeze">
+        <button data-v="auto">自动</button><button data-v="pm">pm</button><button data-v="cmd">cmd</button><button data-v="window">窗口</button>
+      </div>
+      <p class="note">「窗口」= 临时关闭 SELinux 执行 pm 后立刻恢复，HyperOS / ColorOS 上自动会选它。</p>
+    </details>
     <div class="searchbar">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q-app" placeholder="搜索应用名 / 包名">
@@ -472,34 +501,12 @@
     </div>
 
     <h2 class="sec">设置</h2>
-    <div class="card">
-      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内必应 / 国外 Google，自动回退</span></div></div>
-      <div class="seg" id="seg-tr">
-        <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
-      </div>
-      <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b></div></div>
-      <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
-    </div>
     <div class="card" id="adapt-card">
       <div class="set-row">
         <div class="set-l"><b>机型 / 管理器适配</b><span class="lbl" id="adapt-line">检测中…</span></div>
         <button class="btn sm ghost" id="adapt-refresh">重测</button>
       </div>
       <div id="adapt-quirks" class="quirk-list"></div>
-      <div class="set-row mt"><div class="set-l"><b>冻结方式</b><span class="lbl">自动判断不准时手动指定</span></div></div>
-      <div class="seg" id="seg-freeze">
-        <button data-v="auto">自动</button><button data-v="pm">pm</button><button data-v="cmd">cmd</button><button data-v="window">窗口</button>
-      </div>
-      <p class="note">「窗口」= 临时关闭 SELinux 执行 pm 后立刻恢复。</p>
-    </div>
-    <div class="card">
-      <div class="set-row"><div class="set-l"><b>下载线程数</b><span class="lbl" id="set-threads-label">8</span></div></div>
-      <div class="seg" id="seg-threads">
-        <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button>
-      </div>
-      <div class="set-row mt"><div class="set-l"><b>下载目录</b><span class="lbl" id="set-dldir">Download/ModRepo</span></div></div>
-      <div class="set-row mt"><div class="set-l"><b>缓存</b><span class="lbl" id="set-cache">—</span></div><button class="btn sm ghost" id="btn-clear-cache">清理</button></div>
-      <div class="note">安装 APK 前会检查未知来源权限；安装失败时显示系统返回的具体原因。</div>
     </div>
     <div class="card">
       <button class="link-row" id="btn-support"><span>打赏与交流群</span><em>›</em></button>

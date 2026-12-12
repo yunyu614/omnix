@@ -63,7 +63,17 @@ final class Env {
             o.put("rom", Build.DISPLAY == null ? "" : Build.DISPLAY);
             o.put("arch", System.getProperty("os.arch", ""));
             o.put("abi", Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
-            o.put("kernel", SysInfo.read("/proc/sys/kernel/osrelease"));
+            String kern = SysInfo.read("/proc/sys/kernel/osrelease");
+            if (kern == null || kern.isEmpty()) kern = System.getProperty("os.version", "");
+            if (kern == null || kern.isEmpty()) {
+                try {
+                    Process p = new ProcessBuilder("uname", "-r").redirectErrorStream(true).start();
+                    java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+                    String l = br.readLine(); br.close(); p.waitFor();
+                    if (l != null) kern = l.trim();
+                } catch (Throwable ignored) {}
+            }
+            o.put("kernel", kern == null ? "" : kern);
             o.put("fp", Build.FINGERPRINT == null ? "" : Build.FINGERPRINT);
 
             DisplayMetrics dm = a.getResources().getDisplayMetrics();
