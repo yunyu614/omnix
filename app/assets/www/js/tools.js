@@ -636,12 +636,36 @@ function renderDl() {
   if (box) {
     box.innerHTML = act.length ? act.map(d => {
       const pct = d.total > 0 ? Math.min(100, Math.floor(d.done * 100 / d.total)) : 0;
+      const paused = d.state === "paused";
+      const failed = d.state === "failed";
+      const speed = d.speed > 0 ? fmtBytes(Math.round(d.speed)) + "/s" : "";
+      const dwell = (d.threads && d.threads > 0) ? d.threads + " 线程" : "";
+      let eta = "";
+      if (speed && d.total > 0 && d.done < d.total) {
+        const sec = Math.round((d.total - d.done) / Math.max(1, d.speed));
+        eta = sec < 60 ? sec + " 秒" : (sec < 3600 ? Math.round(sec / 60) + " 分钟" : Math.round(sec / 3600) + " 小时");
+      }
+      const sub2 = [speed, dwell, eta ? "剩余 " + eta : ""].filter(Boolean).join(" · ");
       return `<div class="glass dl-item">
         <div class="top"><span>${esc(d.name)}</span><span>${pct}%</span></div>
         <div class="bar"><i style="width:${pct}%"></i></div>
-        <div class="st"><span>${fmtBytes(d.done)} / ${d.total > 0 ? fmtBytes(d.total) : "未知"}</span><span>${esc(d.status || "下载中")}</span></div>
+        <div class="st"><span>${fmtBytes(d.done)} / ${d.total > 0 ? fmtBytes(d.total) : "未知"}${sub2 ? " · " + sub2 : ""}</span><span>${esc(failed ? (d.error || "失败") : (paused ? "已暂停" : (d.status || "下载中")))}</span></div>
+        <div class="acts">
+          ${paused ? `<button class="ico-btn" data-dlresume="${d.id}">继续</button>` : `<button class="ico-btn" data-dlpause="${d.id}">暂停</button>`}
+          <button class="ico-btn" data-dlcancel="${d.id}">取消</button>
+        </div>
       </div>`;
     }).join("") : emptyCard("没有正在进行的下载");
+
+    box.querySelectorAll("[data-dlpause]").forEach(b => {
+      b.onclick = () => { if (A.downloadPause) A.downloadPause(b.dataset.dlpause); };
+    });
+    box.querySelectorAll("[data-dlresume]").forEach(b => {
+      b.onclick = () => { if (A.downloadResume) A.downloadResume(b.dataset.dlresume); };
+    });
+    box.querySelectorAll("[data-dlcancel]").forEach(b => {
+      b.onclick = () => { if (A.downloadCancel) A.downloadCancel(b.dataset.dlcancel); };
+    });
   }
 
   const hist = $("dl-history");

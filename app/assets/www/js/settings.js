@@ -345,3 +345,47 @@ const LEGAL = `侵权与内容说明
 
 $("btn-terms").onclick = () => showSheet("用户协议", TERMS);
 $("btn-legal").onclick = () => showSheet("侵权与免责说明", LEGAL);
+
+/* ================= 下载设置（线程 / 缓存） ================= */
+
+(function bindDlSettings() {
+  function applyThreads(n) {
+    const lbl = $("set-threads-label");
+    if (lbl) lbl.textContent = String(n);
+    if (A.downloadThreads) A.downloadThreads(n);
+    if (A.cfgSet) A.cfgSet("dlthreads", String(n));
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const seg = $("seg-threads");
+    if (seg) {
+      let cur = 8;
+      try { cur = parseInt(A.cfgGet ? A.cfgGet("dlthreads", "8") : "8", 10) || 8; } catch (e) {}
+      seg.querySelectorAll("button").forEach(b => {
+        b.classList.toggle("on", +b.dataset.v === cur);
+        b.onclick = () => {
+          seg.querySelectorAll("button").forEach(x => x.classList.remove("on"));
+          b.classList.add("on");
+          applyThreads(+b.dataset.v);
+        };
+      });
+      applyThreads(cur);
+    }
+    const cc = $("btn-clear-cache");
+    if (cc) cc.onclick = () => {
+      let freed = 0;
+      try { freed = A.clearCache ? A.clearCache() : 0; } catch (e) {}
+      if (freed > 0) toast("已清理 " + fmtBytes(freed));
+      else toast("缓存为空或清理失败");
+      fillCacheSize();
+    };
+    fillCacheSize();
+  });
+
+  function fillCacheSize() {
+    const el = $("set-cache");
+    if (!el) return;
+    try { el.textContent = fmtBytes(A.cacheSize ? A.cacheSize() : 0); } catch (e) { el.textContent = "—"; }
+  }
+  window.fillCacheSize = fillCacheSize;
+})();

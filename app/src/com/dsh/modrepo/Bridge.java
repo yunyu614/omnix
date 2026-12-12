@@ -1095,4 +1095,34 @@ final class Bridge {
         }
     }
 
+
+    @JavascriptInterface public long cacheSize() {
+        return dirSize(ctx.getCacheDir());
+    }
+
+    @JavascriptInterface public long clearCache() {
+        long before = dirSize(ctx.getCacheDir());
+        deleteChildren(ctx.getCacheDir());
+        return before - dirSize(ctx.getCacheDir());
+    }
+
+    private static long dirSize(java.io.File d) {
+        if (d == null || !d.exists()) return 0;
+        if (d.isFile()) return d.length();
+        java.io.File[] fs = d.listFiles();
+        if (fs == null) return 0;
+        long t = 0;
+        for (java.io.File f : fs) t += dirSize(f);
+        return t;
+    }
+
+    private static void deleteChildren(java.io.File d) {
+        if (d == null || !d.exists()) return;
+        java.io.File[] fs = d.listFiles();
+        if (fs == null) return;
+        for (java.io.File f : fs) {
+            if (f.isDirectory()) deleteChildren(f);
+            f.delete();
+        }
+    }
 }

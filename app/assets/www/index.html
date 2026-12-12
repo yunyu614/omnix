@@ -25,58 +25,52 @@
 
   <!-- 首页 -->
   <section class="page on" id="p-home">
-    <div class="glass hero" id="root-card">
-      <div class="hero-top">
-        <div class="mgr-ico" id="mgr-ico">
-          <img id="mgr-icon" alt="" style="display:none">
-          <svg id="mgr-fallback" viewBox="0 0 24 24">
-            <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/>
-          </svg>
-          <i class="dot" id="mgr-dot"></i>
+    <!-- 极简首页：设备与系统 + Root 环境 + 轻量状态摘要 -->
+    <div class="card">
+      <div class="set-row"><b>设备与系统</b><span class="lbl" id="home-refresh-time">—</span></div>
+      <div class="grid" id="dev-grid">
+        <div><span class="lbl">品牌 / 型号</span><b id="d-model">—</b></div>
+        <div><span class="lbl">设备代号</span><b id="d-device">—</b></div>
+        <div><span class="lbl">Android</span><b id="d-android">—</b></div>
+        <div><span class="lbl">ROM</span><b id="d-rom">—</b></div>
+        <div><span class="lbl">内核</span><b id="d-kernel">—</b></div>
+        <div><span class="lbl">架构</span><b id="d-abi">—</b></div>
+      </div>
+      <details class="fold">
+        <summary>详细信息</summary>
+        <div class="grid">
+          <div><span class="lbl">内存</span><b id="d-ram">—</b></div>
+          <div><span class="lbl">分辨率</span><b id="d-screen">—</b></div>
+          <div class="wide"><span class="lbl">处理器</span><b id="d-cpu">—</b></div>
+          <div class="wide"><span class="lbl">构建指纹</span><b id="d-fp">—</b></div>
         </div>
-        <div class="hero-info">
-          <div class="k-row two">
-            <span class="kv"><span class="lbl">Root</span><b id="e-mgr">检测中…</b></span>
-            <span class="kv"><span class="lbl">版本</span><b id="e-mgrver">—</b></span>
-          </div>
-          <div class="k-row two">
-            <span class="kv"><span class="lbl">系统</span><b id="e-rom">—</b></span>
-            <span class="kv"><span class="lbl">SELinux</span><b id="e-selinux">—</b></span>
-          </div>
-        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="set-row"><b>Root 环境</b><span class="lbl" id="e-selinux">—</span></div>
+      <div class="kv-row">
+        <span class="kv"><span class="lbl">状态</span><b id="e-mgr">检测中…</b></span>
+        <span class="kv"><span class="lbl">管理器</span><b id="e-mgrname">—</b></span>
+        <span class="kv"><span class="lbl">版本</span><b id="e-mgrver">—</b></span>
       </div>
       <div class="chips" id="env-chips"></div>
     </div>
 
-    <div class="glass card" id="health-card">
-      <div class="set-row">
-        <div class="set-l"><b>能力体检</b><span class="lbl">当前环境能做什么</span></div>
-        <button class="btn sm ghost" id="btn-recheck">重测</button>
+    <div class="card">
+      <div class="set-row"><b>状态摘要</b><button class="btn sm ghost" id="btn-recheck">刷新</button></div>
+      <div class="mcounts">
+        <div class="glass mcount" data-kind="root">
+          <div class="mc-l"><b id="mc-root">—</b><span>Root 模块</span></div>
+          <div class="mc-r">›</div>
+        </div>
+        <div class="glass mcount" data-kind="xposed">
+          <div class="mc-l"><b id="mc-xp">—</b><span>Xposed 模块</span></div>
+          <div class="mc-r">›</div>
+        </div>
       </div>
       <div class="chips" id="health-chips"></div>
-    </div>
-
-    <div class="mcounts">
-      <div class="glass mcount" data-kind="root">
-        <div class="mc-l"><b id="mc-root">—</b><span>Root 模块</span></div>
-        <div class="mc-r">›</div>
-      </div>
-      <div class="glass mcount" data-kind="xposed">
-        <div class="mc-l"><b id="mc-xp">—</b><span>Xposed 模块</span></div>
-        <div class="mc-r">›</div>
-      </div>
-    </div>
-
-    <h2 class="sec">设备信息 <span class="tag" id="dev-more">查看详情 ›</span></h2>
-    <div class="glass grid" id="dev-grid">
-      <div><span class="lbl">型号</span><b id="d-model">—</b></div>
-      <div><span class="lbl">系统</span><b id="d-android">—</b></div>
-      <div><span class="lbl">内核</span><b id="d-kernel">—</b></div>
-      <div><span class="lbl">架构</span><b id="d-abi">—</b></div>
-      <div><span class="lbl">内存</span><b id="d-ram">—</b></div>
-      <div><span class="lbl">分辨率</span><b id="d-screen">—</b></div>
-      <div class="wide"><span class="lbl">处理器</span><b id="d-cpu">—</b></div>
-      <div class="wide"><span class="lbl">系统版本号</span><b id="d-rom">—</b></div>
+      <div class="note" id="home-warn" style="display:none"></div>
     </div>
   </section>
 
@@ -427,58 +421,69 @@
 
   <!-- 设置 -->
   <section class="page" id="p-set">
-    <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>深浅模式</b><span class="lbl">默认跟随系统，可固定日间 / 夜间</span></div></div>
-      <div class="seg" id="seg-mode">
-        <button data-v="day">日间</button><button data-v="night">夜间</button><button data-v="auto">跟随系统</button>
-      </div>
-      <div class="set-row mt"><div class="set-l"><b>主题配色</b><span class="lbl">整页底色、卡片玻璃与图标一起变化</span></div></div>
-      <div class="themes" id="theme-grid"></div>
-      <div class="set-row mt"><div class="set-l"><b>底栏</b><span class="lbl">悬浮胶囊或贴底停靠</span></div></div>
-      <div class="seg" id="seg-bar"><button data-v="float">悬浮</button><button data-v="dock">停靠</button></div>
-    </div>
-
-    <h2 class="sec">翻译</h2>
-    <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内走必应翻译，国外走 Google（受限时自动回退 MyMemory）</span></div></div>
-      <div class="seg" id="seg-tr">
-        <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
-      </div>
-      <p class="note">自动模式会依次尝试国内与国外线路，任一条通即返回。</p>
-      <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b><span class="lbl">列表滑到可见与预览页都自动显示中文，中文简介不重复翻译</span></div></div>
-      <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
-    </div>
-
-    <h2 class="sec">机型 / 管理器适配</h2>
-    <div class="glass card" id="adapt-card">
-      <div class="set-row">
-        <div class="set-l"><b>本机策略</b><span class="lbl" id="adapt-line">检测中…</span></div>
-        <button class="btn sm ghost" id="adapt-refresh">重测</button>
-      </div>
-      <div id="adapt-quirks" class="quirk-list"></div>
-    </div>
-    <div class="glass card">
-      <div class="set-row"><div class="set-l"><b>冻结方式</b><span class="lbl">自动判断不准时可手动指定</span></div></div>
-      <div class="seg" id="seg-freeze">
-        <button data-v="auto">自动</button>
-        <button data-v="pm">pm</button>
-        <button data-v="cmd">cmd</button>
-        <button data-v="window">窗口</button>
-      </div>
-      <p class="note">「窗口」= 临时关闭 SELinux 执行 pm 后立刻恢复。HyperOS / ColorOS 上自动会选它。</p>
-    </div>
+    <!-- 我的：关于 / 权限 / 外观 / 设置（规格书 1.4） -->
 
     <h2 class="sec">关于</h2>
-    <div class="glass card about">
+    <div class="card">
       <div class="link-row"><span>应用</span><b>Omnix · 奥米</b></div>
       <div class="link-row"><span>版本号</span><b id="ab-ver">—</b></div>
       <div class="link-row"><span>作者</span><b>连灿</b></div>
-      <button class="link-row" id="btn-perms"><span>权限管理</span><em>›</em></button>
-      <button class="link-row" id="btn-support"><span>打赏与交流群</span><em>›</em></button>
-      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
       <button class="link-row" id="gh-link"><span>GitHub 项目</span><em>›</em></button>
       <button class="link-row" id="btn-terms"><span>用户协议</span><em>›</em></button>
       <button class="link-row" id="btn-legal"><span>侵权与免责说明</span><em>›</em></button>
+      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
+    </div>
+
+    <h2 class="sec">权限</h2>
+    <div class="card">
+      <button class="link-row" id="btn-perms"><span>权限管理</span><em>›</em></button>
+      <div class="note">Root 授权、存储、通知、安装未知应用分别检查；系统权限与 Root 授权分开显示。</div>
+    </div>
+
+    <h2 class="sec">外观</h2>
+    <div class="card">
+      <div class="set-row"><div class="set-l"><b>深浅模式</b><span class="lbl">默认跟随系统</span></div></div>
+      <div class="seg" id="seg-mode">
+        <button data-v="day">日间</button><button data-v="night">夜间</button><button data-v="auto">跟随系统</button>
+      </div>
+      <div class="set-row mt"><div class="set-l"><b>主题配色</b><span class="lbl">整页底色、卡片玻璃一起变化</span></div></div>
+      <div class="themes" id="theme-grid"></div>
+      <div class="set-row mt"><div class="set-l"><b>底栏</b><span class="lbl">悬浮或贴底</span></div></div>
+      <div class="seg" id="seg-bar"><button data-v="float">悬浮</button><button data-v="dock">停靠</button></div>
+    </div>
+
+    <h2 class="sec">设置</h2>
+    <div class="card">
+      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内必应 / 国外 Google，自动回退</span></div></div>
+      <div class="seg" id="seg-tr">
+        <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
+      </div>
+      <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b></div></div>
+      <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
+    </div>
+    <div class="card" id="adapt-card">
+      <div class="set-row">
+        <div class="set-l"><b>机型 / 管理器适配</b><span class="lbl" id="adapt-line">检测中…</span></div>
+        <button class="btn sm ghost" id="adapt-refresh">重测</button>
+      </div>
+      <div id="adapt-quirks" class="quirk-list"></div>
+      <div class="set-row mt"><div class="set-l"><b>冻结方式</b><span class="lbl">自动判断不准时手动指定</span></div></div>
+      <div class="seg" id="seg-freeze">
+        <button data-v="auto">自动</button><button data-v="pm">pm</button><button data-v="cmd">cmd</button><button data-v="window">窗口</button>
+      </div>
+      <p class="note">「窗口」= 临时关闭 SELinux 执行 pm 后立刻恢复。</p>
+    </div>
+    <div class="card">
+      <div class="set-row"><div class="set-l"><b>下载线程数</b><span class="lbl" id="set-threads-label">8</span></div></div>
+      <div class="seg" id="seg-threads">
+        <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button>
+      </div>
+      <div class="set-row mt"><div class="set-l"><b>下载目录</b><span class="lbl" id="set-dldir">Download/ModRepo</span></div></div>
+      <div class="set-row mt"><div class="set-l"><b>缓存</b><span class="lbl" id="set-cache">—</span></div><button class="btn sm ghost" id="btn-clear-cache">清理</button></div>
+      <div class="note">安装 APK 前会检查未知来源权限；安装失败时显示系统返回的具体原因。</div>
+    </div>
+    <div class="card">
+      <button class="link-row" id="btn-support"><span>打赏与交流群</span><em>›</em></button>
     </div>
   </section>
 </main>

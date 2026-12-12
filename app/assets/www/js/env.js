@@ -32,8 +32,12 @@ function fillEnv(e) {
     .filter(x => x[1]).map(([k, v]) => `<span class="c">${esc(k)} <b>${esc(v)}</b></span>`).join("");
 
   renderHealth();
-  set("d-model", [e.brand, e.model].filter(Boolean).join(" "));
-  set("d-android", "Android " + (e.android || "—"));
+  set("d-model", [e.brand, e.model].filter(Boolean).join(" ") || "未识别");
+  set("d-device", e.device || "未识别");
+  set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
+  set("d-fp", e.fp || "未识别");
+  set("home-refresh-time", new Date().toLocaleTimeString());
+  set("d-android", "Android " + (e.android || "未识别"));
   set("d-kernel", e.kernel);
   set("d-abi", e.abi);
   set("d-ram", e.ram);
