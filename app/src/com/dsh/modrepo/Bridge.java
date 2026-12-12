@@ -885,4 +885,74 @@ final class Bridge {
             return new String(bo.toByteArray(), StandardCharsets.UTF_8);
         } catch (Exception e) { return ""; }
     }
+
+    /* ================= 字体 / MTZ ================= */
+
+    /** 读字体元数据 */
+    @JavascriptInterface public String inspectFont(String path) {
+        if (path == null) return "{}";
+        try {
+            com.dsh.modrepo.font.FontInspector.Meta m =
+                    com.dsh.modrepo.font.FontInspector.inspect(new File(path));
+            JSONObject o = new JSONObject();
+            o.put("ok", m.ok());
+            o.put("error", m.error == null ? "" : m.error);
+            o.put("family", m.family == null ? "" : m.family);
+            o.put("subfamily", m.subfamily == null ? "" : m.subfamily);
+            o.put("postScript", m.postScript == null ? "" : m.postScript);
+            o.put("version", m.version == null ? "" : m.version);
+            o.put("unitsPerEm", m.unitsPerEm);
+            o.put("glyphs", m.glyphCount);
+            o.put("cmap", m.cmapEntries);
+            o.put("ascii", m.asciiCoverage);
+            o.put("cjk", m.cjkCoverage);
+            o.put("variable", m.variable);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    /** 生成 MTZ 字体主题包 */
+    @JavascriptInterface public String buildMtz(String fontPath, String title,
+                                                String author, String desc, String outPath) {
+        try {
+            File out = outPath == null || outPath.length() == 0
+                    ? new File(DL_DIR, (title == null ? "font" : title) + ".mtz")
+                    : new File(outPath);
+            com.dsh.modrepo.font.MtzBuilder.Spec sp = new com.dsh.modrepo.font.MtzBuilder.Spec();
+            sp.title = title;
+            sp.author = author == null ? "" : author;
+            sp.designer = sp.author;
+            sp.description = desc == null ? "" : desc;
+            sp.font = new File(fontPath);
+            com.dsh.modrepo.font.MtzBuilder.Result r =
+                    com.dsh.modrepo.font.MtzBuilder.build(sp, out);
+            JSONObject o = new JSONObject();
+            o.put("ok", r.ok());
+            o.put("error", r.error == null ? "" : r.error);
+            o.put("path", r.path == null ? "" : r.path);
+            if (r.ok()) {
+                String v = com.dsh.modrepo.font.MtzBuilder.validate(out);
+                o.put("valid", v == null);
+                o.put("vError", v == null ? "" : v);
+            }
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    /** 校验已有 MTZ */
+    @JavascriptInterface public String validateMtz(String path) {
+        try {
+            String v = com.dsh.modrepo.font.MtzBuilder.validate(new File(path));
+            JSONObject o = new JSONObject();
+            o.put("ok", v == null);
+            o.put("error", v == null ? "" : v);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
+        }
+    }
 }
