@@ -88,7 +88,7 @@
       var o = JSON.parse(d);
       P.uri = o.uri || "";
       $("pay-src-label").textContent = P.uri || "未选择";
-      $("pay-actions").style.display = "";
+      $("pay-parse").style.display = "";
       $("pay-info").style.display = "none";
       $("pay-parts-card").style.display = "none";
       $("pay-result").style.display = "none";
@@ -141,6 +141,17 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     var pk = $("pay-pick"), ps = $("pay-parse"), st = $("pay-start"), cc = $("pay-cancel");
+    var pu = $("pay-parse-url");
+    if (pu) pu.addEventListener("click", function () {
+      var u = ($("pay-url") && $("pay-url").value || "").trim();
+      if (!/^https?:\/\//i.test(u)) { alert("先填 http(s) 直链"); return; }
+      P.uri = u; P.local = u;
+      $("pay-src-label").textContent = u;
+      $("pay-result").style.display = "none";
+      $("pay-info").style.display = "";
+      $("pay-info").innerHTML = '<div class="note">读取远程目录中…（按需分块，不整包下载）</div>';
+      if (window.Android) Android.payloadList(u);
+    });
     if (pk) pk.addEventListener("click", function () { if (window.Android) Android.payloadPick(); });
     if (ps) ps.addEventListener("click", function () {
       if (!P.uri) return;

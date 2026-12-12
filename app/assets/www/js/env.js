@@ -12,15 +12,18 @@ function fillEnv(e) {
   const mgrs = e.managers || [];
   const mgr = mgrs[0];
 
-  if (mgr && mgr.icon) {
-    img.src = "data:image/png;base64," + mgr.icon;
-    img.style.display = "";
-    fb.style.display = "none";
-  } else {
-    img.style.display = "none";
-    fb.style.display = "";
+  // 首页已改为信息面板，图标容器可能不存在；全部判空，避免整个 fillEnv 崩掉
+  if (img && fb) {
+    if (mgr && mgr.icon) {
+      img.src = "data:image/png;base64," + mgr.icon;
+      img.style.display = "";
+      fb.style.display = "none";
+    } else {
+      img.style.display = "none";
+      fb.style.display = "";
+    }
   }
-  dot.className = "dot " + (root ? "ok" : (e.su ? "wait" : ""));
+  if (dot) dot.className = "dot " + (root ? "ok" : (e.su ? "wait" : ""));
 
   set("e-mgr", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("e-mgrver", mgrs.length ? mgrs[0].ver : "—");

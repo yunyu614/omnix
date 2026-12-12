@@ -64,6 +64,7 @@ final class Env {
             o.put("arch", System.getProperty("os.arch", ""));
             o.put("abi", Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
             o.put("kernel", SysInfo.read("/proc/sys/kernel/osrelease"));
+            o.put("fp", Build.FINGERPRINT == null ? "" : Build.FINGERPRINT);
 
             DisplayMetrics dm = a.getResources().getDisplayMetrics();
             o.put("screen", dm.widthPixels + " × " + dm.heightPixels);

@@ -978,9 +978,15 @@ final class Bridge {
     /** 解析 payload 或 OTA zip，返回分区表 JSON。 */
     @JavascriptInterface public void payloadList(final String uriStr) {
         try {
-            android.net.Uri uri = android.net.Uri.parse(uriStr);
             host.emit("pay_list_start", uriStr);
-            String local = pe().localize(uri, ctx.getCacheDir(), null);
+            // http(s) 直链：交给引擎自己按 Range 读远程 OTA，不落整包
+            // content:// 或路径：先流式复制到 cache
+            final String local;
+            if (uriStr.startsWith("http://") || uriStr.startsWith("https://")) {
+                local = uriStr;
+            } else {
+                local = pe().localize(android.net.Uri.parse(uriStr), ctx.getCacheDir(), null);
+            }
             pe().list(local, new com.dsh.modrepo.payload.PayloadEngine.ListCb() {
                 public void onList(java.util.List<com.dsh.modrepo.payload.PayloadEngine.Partition> parts,
                                    String device, String version, String err) {
