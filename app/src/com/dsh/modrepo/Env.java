@@ -80,6 +80,8 @@ final class Env {
             o.put("screen", dm.widthPixels + " × " + dm.heightPixels);
             o.put("density", String.valueOf(dm.densityDpi));
             o.put("ram", ram());
+            o.put("ramReal", ramReal());
+            o.put("swap", memSwapText());
             o.put("cpu", cpuName());
 
             boolean root = hasRoot();
@@ -135,21 +137,66 @@ final class Env {
         } catch (Exception e) { return false; }
     }
 
-    private static String ram() {
-        String total = "";
+    /** /proc/meminfo 的 MemTotal / SwapTotal（单位 KB） */
+    private static long[] meminfo() {
+        long total = 0, swap = 0;
         try {
             BufferedReader r = new BufferedReader(new FileReader("/proc/meminfo"));
             String l;
             while ((l = r.readLine()) != null) {
-                if (l.startsWith("MemTotal:")) { total = l.replaceAll("[^0-9]", ""); break; }
+                if (l.startsWith("MemTotal:")) total = parseKb(l);
+                else if (l.startsWith("SwapTotal:")) swap = parseKb(l);
             }
             r.close();
         } catch (Exception ignored) {}
-        if (total.isEmpty()) return "";
+        return new long[]{total, swap};
+    }
+
+    private static long parseKb(String line) {
         try {
-            long mb = Long.parseLong(total) / 1024;
-            return mb / 1024.0 >= 1 ? String.format(Locale.US, "%.0f GB", mb / 1024.0) : mb + " MB";
-        } catch (Exception e) { return ""; }
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(line);
+            return m.find() ? Long.parseLong(m.group(1)) : 0;
+        } catch (Exception e) { return 0; }
+    }
+
+    /** 常见内存档位；MemTotal 会因内核保留少 0.5-1 GB，向上归到标称值 */
+    private static final int[] RAM_TIERS = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128};
+
+    static int nominalGb(long realBytes) {
+        double gb = realBytes / 1024.0 / 1024 / 1024;
+        for (int t : RAM_TIERS) {
+            if (gb <= t + 0.01) return t;
+        }
+        return (int) Math.round(gb);
+    }
+
+    /** 内存主显示：标称 GB + 虚拟内存（swap/zram） */
+    private static String ram() {
+        long[] m = meminfo();
+        if (m[0] <= 0) return "";
+        long real = m[0] * 1024L;
+        int nominal = nominalGb(real);
+        long swap = m[1] * 1024L;
+        String s = String.format(Locale.US, "%d GB", nominal);
+        if (swap > 0) {
+            long swapGb = Math.round(swap / 1024.0 / 1024 / 1024);
+            if (swapGb >= 1) s += String.format(Locale.US, " + %d GB 虚拟", swapGb);
+        }
+        return s;
+    }
+
+    private static String memSwapText() {
+        long[] m = meminfo();
+        if (m[1] <= 0) return "";
+        return String.format(Locale.US, "%.1f GB", m[1] * 1024.0 / 1024 / 1024 / 1024);
+    }
+
+    /** 详情里保留真实值，避免"标称 16 实际 15.3"的困惑 */
+    static String ramReal() {
+        long[] m = meminfo();
+        if (m[0] <= 0) return "";
+        return String.format(Locale.US, "%.2f GB 可用（MemTotal）",
+                m[0] * 1024.0 / 1024 / 1024 / 1024);
     }
 
     static String cpuName() {

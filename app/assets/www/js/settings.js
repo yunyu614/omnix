@@ -172,8 +172,14 @@ function importConfigText(txt) {
 /* ================= 权限 ================= */
 
 const PERMS = [
-  { k: "storage", n: "存储",      d: "下载与导出文件到 Download" },
-  { k: "root",    n: "Root 授权", d: "刷入、冻结、分区、字库等操作依赖" }
+  { k: "root",      n: "Root 授权",     d: "刷入模块、冻结应用、分区操作、字库替换都依赖它" },
+  { k: "storage",   n: "存储读写",      d: "下载文件、导出 APK / 备份到 Download" },
+  { k: "allFiles",  n: "所有文件访问",  d: "Android 11+ 访问 Download/DSH-Go 等真实目录；不授权只能写私有目录" },
+  { k: "install",   n: "安装未知应用",  d: "下载 APK 后直接调用系统安装器" },
+  { k: "notify",    n: "通知",          d: "下载完成、模块安装结果、后台任务提示" },
+  { k: "battery",   n: "电池优化白名单", d: "长任务（下载大 ROM、解包）不被系统中途冻结" },
+  { k: "autostart", n: "自启动 / 后台", d: "小米等 ROM 需单独允许，否则进程被系统清理" },
+  { k: "overlay",   n: "悬浮窗",        d: "可选：需要浮层提示时才授权" }
 ];
 
 function renderPerms() {
@@ -181,23 +187,32 @@ function renderPerms() {
   if (!box) return;
   let st = {};
   try { st = JSON.parse(A.permStatus ? A.permStatus() : "{}"); } catch (e) { st = {}; }
-  const granted = PERMS.filter(p => st[p.k]);
-  set("perm-cnt", granted.length + "/" + PERMS.length + " 已授权");
+
+  const tri = v => v === true ? "ok" : (v === false ? "no" : "unknown");
+  const label = v => v === true ? "已授权" : (v === false ? "未授权" : "未知");
+  const granted = PERMS.filter(p => st[p.k] === true).length;
+  const known = PERMS.filter(p => st[p.k] !== undefined && st[p.k] !== null).length;
+  set("perm-cnt", granted + "/" + PERMS.length + " 已授权" + (known < PERMS.length ? "（" + (PERMS.length - known) + " 项系统不可查）" : ""));
+
   box.innerHTML = PERMS.map(p => {
-    const ok = !!st[p.k];
+    const v = st[p.k];
+    const cls = tri(v);
+    const btn = v === true ? "查看" : "去授权";
+    const note = v === null || v === undefined ? '<span class="lbl">该系统版本无法查询，可直接点开确认</span>' : "";
     return `<div class="glass mgr">
       <div class="mm">
         <div class="mn">${esc(p.n)}
-          <span class="perm-state ${ok ? "ok" : ""}"><i></i>${ok ? "已授权" : "未授权"}</span></div>
+          <span class="perm-state ${cls === "ok" ? "ok" : ""}"><i></i>${label(v)}</span></div>
         <div class="mr">${esc(p.d)}</div>
+        ${note}
       </div>
-      <button class="btn sm ${ok ? "ghost" : ""}" data-perm="${p.k}">${ok ? "查看" : "去授权"}</button>
+      <button class="btn sm ${v === true ? "ghost" : ""}" data-perm="${p.k}">${btn}</button>
     </div>`;
   }).join("");
   box.querySelectorAll("[data-perm]").forEach(b => {
     b.onclick = () => {
       A.openPerm(b.dataset.perm);
-      setTimeout(renderPerms, 1200);
+      setTimeout(renderPerms, 1500);
     };
   });
 }

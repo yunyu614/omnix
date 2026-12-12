@@ -852,8 +852,79 @@ final class Bridge {
             o.put("storage", host.hasStorage());
             o.put("root", Env.hasRoot());
             o.put("su", Env.suExists());
-        } catch (Exception ignored) {}
+            o.put("allFiles", hasAllFiles());
+            o.put("install", canInstallPackages());
+            o.put("notify", canNotify());
+            o.put("battery", ignoresBattery());
+            o.put("autostart", autoStartState());
+            o.put("overlay", canDrawOverlays());
+        } catch (Throwable ignored) {}
         return o.toString();
+    }
+
+    /* 以下状态查询都按 Android 版本降级，查不到返回 null（JS 侧显示"未知"） */
+
+    private Object hasAllFiles() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 30) return Boolean.TRUE;   // 11 以下无限制
+            return android.os.Environment.isExternalStorageManager();
+        } catch (Throwable e) { return null; }
+    }
+
+    private Object canInstallPackages() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 26) return Boolean.TRUE;
+            return ctx.getPackageManager().canRequestPackageInstalls();
+        } catch (Throwable e) { return null; }
+    }
+
+    private Object canNotify() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 24) return Boolean.TRUE;
+            return androidx_like_notify();
+        } catch (Throwable e) { return null; }
+    }
+
+    private boolean androidx_like_notify() {
+        try {
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+            if (nm == null) return false;
+            return nm.areNotificationsEnabled();
+        } catch (Throwable e) { return true; }
+    }
+
+    private Object ignoresBattery() {
+        try {
+            android.os.PowerManager pm =
+                    (android.os.PowerManager) ctx.getSystemService(android.content.Context.POWER_SERVICE);
+            if (pm == null) return null;
+            return pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        } catch (Throwable e) { return null; }
+    }
+
+    /** 小米/OPPO 等自启动是私有 op，能读就读，读不到返回 null */
+    private Object autoStartState() {
+        try {
+            Class<?> c = Class.forName("android.app.AppOpsManager");
+            Object ops = ctx.getSystemService("appops");
+            if (ops == null) return null;
+            // OP_AUTO_START = 10008（小米）
+            java.lang.reflect.Method m = c.getMethod("checkOpNoThrow", int.class, int.class, String.class);
+            Object r = m.invoke(ops, 10008, android.os.Process.myUid(), ctx.getPackageName());
+            if (!(r instanceof Integer)) return null;
+            int v = (Integer) r;
+            if (v == 0) return Boolean.TRUE;     // MODE_ALLOWED
+            if (v == 1) return Boolean.FALSE;    // MODE_IGNORED
+            return null;                          // 其他 = 未知
+        } catch (Throwable e) { return null; }
+    }
+
+    private Object canDrawOverlays() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 23) return Boolean.TRUE;
+            return android.provider.Settings.canDrawOverlays(ctx);
+        } catch (Throwable e) { return null; }
     }
 
     @JavascriptInterface public void openPerm(String kind) { host.openPermission(kind); }

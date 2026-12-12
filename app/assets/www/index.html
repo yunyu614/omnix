@@ -45,52 +45,51 @@
         </div>
       </div>
 
+      <!-- 关键参数直接露出，不折叠 -->
       <div class="metric-grid">
         <div class="metric"><span>内核</span><b id="d-kernel">—</b></div>
         <div class="metric"><span>架构</span><b id="d-abi">—</b></div>
         <div class="metric"><span>分辨率</span><b id="d-screen">—</b></div>
+        <div class="metric"><span>内存</span><b id="d-ram">—</b></div>
+        <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
+        <div class="metric"><span>Root 软件</span><b id="e-mgrname">—</b></div>
+      </div>
+
+      <!-- Root 环境并入设备面板 -->
+      <div class="hero-root">
+        <div class="hr-row">
+          <span class="lbl">Selinux</span>
+          <b id="e-selinux">—</b>
+        </div>
+        <div class="hr-row">
+          <span class="lbl">管理器版本</span>
+          <b id="e-mgrver">—</b>
+        </div>
+        <div class="chips" id="env-chips"></div>
+        <button class="btn sm ghost" id="btn-recheck" style="margin-top:10px">重新检测</button>
       </div>
 
       <details class="fold">
-        <summary>详细信息</summary>
+        <summary>更多信息</summary>
         <div class="metric-grid">
-          <div class="metric"><span>品牌 / 型号</span><b id="d-model">—</b></div>
-          <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
-          <div class="metric"><span>内存</span><b id="d-ram">—</b></div>
+          <div class="metric wide"><span>品牌 / 型号</span><b id="d-model">—</b></div>
           <div class="metric wide"><span>处理器</span><b id="d-cpu">—</b></div>
-          <div class="metric wide"><span>ROM</span><b id="d-rom">—</b></div>
+          <div class="metric wide"><span>系统版本</span><b id="d-rom">—</b></div>
           <div class="metric wide"><span>构建指纹</span><b id="d-fp">—</b></div>
         </div>
         <button class="btn sm ghost" id="dev-more" style="margin-top:10px">查看完整设备详情</button>
       </details>
     </div>
 
+    <!-- 状态摘要：改成清单式 -->
     <div class="glass card">
-      <div class="row-head">
-        <div><b>Root 环境</b><span class="lbl" id="e-selinux">—</span></div>
-        <button class="btn sm ghost" id="btn-recheck">刷新</button>
+      <div class="row-head"><b>状态摘要</b><span class="lbl" id="health-at">—</span></div>
+      <div class="sum-list">
+        <div class="sum-item"><span class="sum-k">Root 模块</span><b class="sum-v" id="mc-root">—</b></div>
+        <div class="sum-item"><span class="sum-k">Xposed 模块</span><b class="sum-v" id="mc-xp">—</b></div>
+        <div class="sum-item"><span class="sum-k">进行中任务</span><b class="sum-v" id="home-task">0</b></div>
       </div>
-      <div class="metric-grid">
-        <div class="metric"><span>管理器</span><b id="e-mgrname">—</b></div>
-        <div class="metric"><span>版本</span><b id="e-mgrver">—</b></div>
-      </div>
-      <div class="chips" id="env-chips"></div>
-    </div>
-
-    <div class="glass card">
-      <div class="row-head"><b>状态摘要</b></div>
-      <div class="stat-row">
-        <div class="stat">
-          <b id="mc-root">—</b><span>Root 模块</span>
-        </div>
-        <div class="stat">
-          <b id="mc-xp">—</b><span>Xposed 模块</span>
-        </div>
-        <div class="stat">
-          <b id="home-task">0</b><span>进行中任务</span>
-        </div>
-      </div>
-      <div class="chips" id="health-chips"></div>
+      <div class="chips" id="health-chips" style="margin-top:10px"></div>
       <div class="note" id="home-warn" style="display:none"></div>
     </div>
   </section>
@@ -116,17 +115,6 @@
         <div class="stat"><b id="mod-stat-fav">—</b><span>收藏</span></div>
       </div>
     </div>
-    <details class="fold">
-      <summary>模块简介翻译</summary>
-      <div class="card">
-        <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内必应 / 国外 Google，自动回退</span></div></div>
-        <div class="seg" id="seg-tr">
-          <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
-        </div>
-        <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b></div></div>
-        <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
-      </div>
-    </details>
     <div class="srcseg" id="seg-tab">
       <button data-v="mod" class="on">模块</button>
       <button data-v="lsp">LSP 模块</button>
@@ -531,19 +519,27 @@
     <div class="glass hero-card">
       <div class="hero-label">OMNIX / ACCOUNT</div>
       <div class="hero-title">我的</div>
-      <div class="hero-sub" id="set-hero-sub">关于 · 权限 · 外观 · 设置</div>
+      <div class="hero-sub" id="set-hero-sub">设置 · 权限 · 外观 · 关于</div>
     </div>
 
-    <h2 class="sec">关于</h2>
+    <h2 class="sec">设置</h2>
+    <div class="card" id="adapt-card">
+      <div class="set-row">
+        <div class="set-l"><b>机型 / 管理器适配</b><span class="lbl" id="adapt-line">检测中…</span></div>
+        <button class="btn sm ghost" id="adapt-refresh">重测</button>
+      </div>
+      <div id="adapt-quirks" class="quirk-list"></div>
+    </div>
+
     <div class="card">
-      <p class="note" style="margin:0 0 12px">面向 Android Root 用户的模块发现、管理与系统工具应用。聚合公开模块索引，提供模块状态管理、应用冻结、分区工具和设备诊断；具体能力以当前设备环境检测结果为准。</p>
-      <div class="link-row"><span>应用</span><b>Omnix · 奥米</b></div>
-      <div class="link-row"><span>版本号</span><b id="ab-ver">—</b></div>
-      <div class="link-row"><span>作者</span><b>连灿</b></div>
-      <button class="link-row" id="gh-link"><span>GitHub 项目</span><em>›</em></button>
-      <button class="link-row" id="btn-terms"><span>用户协议</span><em>›</em></button>
-      <button class="link-row" id="btn-legal"><span>侵权与免责说明</span><em>›</em></button>
-      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
+      <div class="row-head"><b>模块简介翻译</b></div>
+      <p class="note" style="margin:0 0 10px">模块列表里的英文简介按这里的设置翻译；关闭后只显示原文。</p>
+      <div class="set-row"><div class="set-l"><b>翻译渠道</b><span class="lbl">国内必应 / 国外 Google，自动回退</span></div></div>
+      <div class="seg" id="seg-tr">
+        <button data-v="auto">自动</button><button data-v="cn">国内</button><button data-v="intl">国外</button>
+      </div>
+      <div class="set-row mt"><div class="set-l"><b>自动翻译简介</b><span class="lbl">列表滚动时按需翻译，不会一次全翻</span></div></div>
+      <div class="seg" id="seg-autotr"><button data-v="on">开</button><button data-v="off">关</button></div>
     </div>
 
     <h2 class="sec">权限</h2>
@@ -568,13 +564,16 @@
       <div class="seg" id="seg-bar"><button data-v="float">悬浮</button><button data-v="dock">停靠</button></div>
     </div>
 
-    <h2 class="sec">设置</h2>
-    <div class="card" id="adapt-card">
-      <div class="set-row">
-        <div class="set-l"><b>机型 / 管理器适配</b><span class="lbl" id="adapt-line">检测中…</span></div>
-        <button class="btn sm ghost" id="adapt-refresh">重测</button>
-      </div>
-      <div id="adapt-quirks" class="quirk-list"></div>
+    <h2 class="sec">关于</h2>
+    <div class="card">
+      <p class="note" style="margin:0 0 12px">面向 Android Root 用户的模块发现、管理与系统工具应用。聚合公开模块索引，提供模块状态管理、应用冻结、分区工具和设备诊断；具体能力以当前设备环境检测结果为准。</p>
+      <div class="link-row"><span>应用</span><b>Omnix · 奥米</b></div>
+      <div class="link-row"><span>版本号</span><b id="ab-ver">—</b></div>
+      <div class="link-row"><span>作者</span><b>连灿</b></div>
+      <button class="link-row" id="gh-link"><span>GitHub 项目</span><em>›</em></button>
+      <button class="link-row" id="btn-terms"><span>用户协议</span><em>›</em></button>
+      <button class="link-row" id="btn-legal"><span>侵权与免责说明</span><em>›</em></button>
+      <button class="link-row" id="btn-diag"><span>导出诊断报告</span><em>›</em></button>
     </div>
 
     <div class="card">

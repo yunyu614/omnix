@@ -36,7 +36,7 @@ function fillEnv(e) {
   set("d-device", e.device || "未识别");
   set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
   set("d-fp", e.fp || "未识别");
-  set("home-refresh-time", new Date().toLocaleTimeString());
+  set("health-at", "更新于 " + new Date().toLocaleTimeString());
   set("d-android", "Android " + (e.android || "未识别"));
   set("d-kernel", e.kernel);
   set("d-abi", e.abi);

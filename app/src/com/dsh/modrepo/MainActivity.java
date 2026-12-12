@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FONT = 1005;
     private static final int REQ_OTA = 1006;
     private static final int REQ_FW = 1007;
+    private static final int REQ_NOTIFY = 1008;
     private static final int REQ_STORAGE = 1003;
 
     static MainActivity self = null;
@@ -345,6 +346,10 @@ public class MainActivity extends Activity {
                     }
                     return;
                 }
+                if ("notify".equals(kind) && Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                    return;
+                }
                 if ("root".equals(kind)) {
                     bg(new Runnable() { public void run() {
                         boolean ok = Shell.isRoot();
@@ -352,8 +357,59 @@ public class MainActivity extends Activity {
                     }});
                     return;
                 }
-                Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                i.setData(Uri.parse("package:" + getPackageName()));
+                Intent i = null;
+                int sdk = Build.VERSION.SDK_INT;
+                if ("allFiles".equals(kind)) {
+                    if (sdk >= 30) {
+                        i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                } else if ("install".equals(kind)) {
+                    if (sdk >= 26) {
+                        i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                } else if ("notify".equals(kind)) {
+                    if (sdk >= 26) {
+                        i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else if (sdk >= 21) {
+                        i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra("app_package", getPackageName());
+                        i.putExtra("app_uid", getApplicationInfo().uid);
+                    }
+                } else if ("battery".equals(kind)) {
+                    if (sdk >= 23) {
+                        i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                } else if ("autostart".equals(kind)) {
+                    // 各家 ROM 的自启动页；找不到就退回应用详情
+                    String[][] cand = {
+                            {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                            {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                            {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                            {"com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"},
+                            {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"}
+                    };
+                    for (String[] c : cand) {
+                        try {
+                            Intent t = new Intent();
+                            t.setClassName(c[0], c[1]);
+                            t.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            if (getPackageManager().resolveActivity(t, 0) != null) { i = t; break; }
+                        } catch (Throwable ignored) { }
+                    }
+                } else if ("overlay".equals(kind)) {
+                    if (sdk >= 23) {
+                        i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                }
+                if (i == null) {
+                    i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                }
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
             } catch (Exception ignored) {}

@@ -49,14 +49,28 @@ public final class FirmwareProbe {
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(true);
-            c.setConnectTimeout(12000);
-            c.setReadTimeout(20000);
+            // 弱网下 12s/20s 会让用户以为卡死；缩短到 6s/8s，失败立刻报错
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(8000);
             c.setRequestMethod("HEAD");
             c.setRequestProperty("User-Agent", "Omnix/2.5 (Android)");
-            // 有些 CDN 对 HEAD 返回 405/403，这里只读响应头
-            c.setRequestProperty("Range", "bytes=0-0");
+            // 注意：HEAD 上不要带 Range。阿里云 OSS 等对象存储对 HEAD+Range
+            // 会走额外分支，反而更慢；Range 只在下面的 GET 降级里用。
 
             int code = c.getResponseCode();
+
+            // 部分 CDN 对 HEAD 返回 403/405/501，降级为 1 字节 GET 只读响应头
+            if (code == 403 || code == 405 || code == 501) {
+                try { c.disconnect(); } catch (Throwable ignored) { }
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(8000);
+                c.setRequestMethod("GET");
+                c.setRequestProperty("User-Agent", "Omnix/2.5 (Android)");
+                c.setRequestProperty("Range", "bytes=0-0");
+                code = c.getResponseCode();
+            }
             p.status = code;
             p.finalUrl = c.getURL().toString();
 

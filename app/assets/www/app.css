@@ -815,3 +815,16 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .switch i::before{content:"";position:absolute;width:20px;height:20px;left:2px;top:2px;background:var(--txt);opacity:.55;border-radius:50%;transition:.22s}
 .switch input:checked+i{background:var(--acc1);border-color:var(--acc1)}
 .switch input:checked+i::before{transform:translateX(18px);background:#fff;opacity:1}
+
+/* 首页：Root 区块并入设备面板 */
+.hero-root{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.hr-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+.hr-row .lbl{font-size:12px;color:var(--dim2)}
+.hr-row b{font-size:13px}
+
+/* 状态摘要：清单式 */
+.sum-list{display:flex;flex-direction:column;gap:2px}
+.sum-item{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+.sum-item:last-child{border-bottom:0}
+.sum-k{font-size:13px;color:var(--dim2)}
+.sum-v{font-size:15px;font-variant-numeric:tabular-nums}

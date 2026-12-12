@@ -82,7 +82,13 @@
     box.innerHTML = h;
   }
 
+  var probeTimer = null, probeT0 = 0;
+  function stopProbeTimer() {
+    if (probeTimer) { clearInterval(probeTimer); probeTimer = null; }
+  }
+
   window.onProbeDone = function (d) {
+    stopProbeTimer();
     try {
       var o = JSON.parse(d);
       if (o.reqId && P.reqId && o.reqId !== P.reqId) return;
@@ -94,7 +100,8 @@
         return;
       }
       var rows = [];
-      rows.push('<b>' + esc(o.hint || o.type || "未知") + '</b>');
+      var cost = probeT0 ? ((Date.now() - probeT0) / 1000).toFixed(1) + 's' : '';
+      rows.push('<b>' + esc(o.hint || o.type || "未知") + '</b>' + (cost ? ' <span class="lbl">' + cost + '</span>' : ''));
       if (o.fileName) rows.push('文件名：' + esc(o.fileName));
       if (o.length > 0) rows.push('大小：' + human(o.length));
       rows.push('Range：' + (o.range ? "支持（可多线程 / 续传）" : "不支持（只能单线程）"));
@@ -198,8 +205,20 @@
       var u = ($("pay-url") && $("pay-url").value || "").trim();
       if (!/^https?:\/\//i.test(u)) { alert("先填 http(s) 直链"); return; }
       P.reqId = newReq();
-      $("pay-probe-box").style.display = "";
-      $("pay-probe-box").innerHTML = '<span class="lbl">探测中…</span>';
+      var box = $("pay-probe-box");
+      box.style.display = "";
+      probeT0 = Date.now();
+      box.innerHTML = '<span class="lbl">探测中 0.0s…</span>';
+      stopProbeTimer();
+      probeTimer = setInterval(function () {
+        var s = ((Date.now() - probeT0) / 1000).toFixed(1);
+        box.innerHTML = '<span class="lbl">探测中 ' + s + 's…（只读响应头，不下载文件）</span>';
+        if (Date.now() - probeT0 > 12000) {
+          stopProbeTimer();
+          box.innerHTML = '<span class="bad">探测超时。这类大文件服务端响应头可能要好几秒，'
+            + '可以稍后重试，或直接把链接粘到「下载」里。</span>';
+        }
+      }, 100);
       if (window.Android) Android.probeUrl(u, P.reqId);
     });
 
