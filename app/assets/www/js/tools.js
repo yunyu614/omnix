@@ -23,7 +23,6 @@ const TOOLS = [
   { id: "dl",         icon: "⬇️", n: "下载中心",     d: "进度 / 历史 / 安装" },
   { id: "localzip",   icon: "🧩", n: "本地刷入",     d: "选 zip 刷模块" },
   { id: "lsp",        icon: "🪝", n: "刷入 LSPosed", d: "一键刷入 + Zygisk Next" },
-  { id: "datamgr",    icon: "🗂", n: "订阅与配置",   d: "订阅源 · 配置导入导出" },
  ];
 
 function renderTools() {
@@ -75,7 +74,6 @@ function openTool(id) {
   if (id === "lsp") { flashLsposed(); return; }
   if (id === "appcat") { openSub("appcat", "应用收录", "常用玩机应用"); renderAppCat(); return; }
   if (id === "dl") { openSub("dl", "下载中心", "进度 · 历史 · 安装"); renderDl(); return; }
-  if (id === "datamgr") { openSub("datamgr", "订阅与配置", "订阅源与配置"); renderSubs(); return; }
 }
 
 /* ================= 管理器 ================= */

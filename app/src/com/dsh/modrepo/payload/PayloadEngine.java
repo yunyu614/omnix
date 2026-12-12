@@ -152,7 +152,9 @@ public class PayloadEngine {
                     post(cb, null, null, null, "引擎未就位");
                     return;
                 }
-                Proc r = execCmd(new String[]{binFile.getAbsolutePath(), "list", "-j", localPath}, 120_000, null);
+                // 标准 payload-dumper-go：-l 列表，-m 机器可读（name:sizeKB 每行）
+                // 支持 http(s) 直链：引擎内部按 Range 只读需要的字节，不下载整包
+                Proc r = execCmd(new String[]{binFile.getAbsolutePath(), "-l", "-m", localPath}, 180_000, null);
                 if (r.code != 0) {
                     post(cb, null, null, null, "list 失败(" + r.code + "): " + tail(r.stderr(), 300));
                     return;
@@ -184,13 +186,11 @@ public class PayloadEngine {
                 if (!outDir.exists() && !outDir.mkdirs()) { main.post(new Runnable() { public void run() { fdone.onDone(false, null, "无法创建输出目录"); } }); return; }
                 List<String> cmd = new ArrayList<>();
                 cmd.add(binFile.getAbsolutePath());
-                cmd.add("extract");
                 cmd.add("-o");
                 cmd.add(outDir.getAbsolutePath());
-                // 注意：该 CLI 没有 -c，并发参数是 --cpu-count
-                cmd.add("--cpu-count");
+                // 标准 CLI：-c 是并发数（flag 名 concurrency 的简写）
+                cmd.add("-c");
                 cmd.add(String.valueOf(Math.max(1, Math.min(concurrency, 8))));
-                cmd.add("--verify");
                 if (partitions != null && !partitions.isEmpty()) {
                     cmd.add("-p");
                     cmd.add(join(partitions, ","));
@@ -242,6 +242,23 @@ public class PayloadEngine {
     // ---- 内部 ----
 
     private List<Partition> parseList(String json) throws Exception {
+        // 机器可读格式：每行 "name:sizeKB"
+        String t = json.trim();
+        if (!t.startsWith("[") && !t.startsWith("{")) {
+            List<Partition> lines = new ArrayList<>();
+            for (String line : t.split("\n")) {
+                String l = line.trim();
+                if (l.isEmpty() || l.startsWith("Found") || l.startsWith("payload")) continue;
+                int c = l.lastIndexOf(':');
+                if (c <= 0) continue;
+                String nm = l.substring(0, c).trim();
+                long kb = 0;
+                try { kb = Long.parseLong(l.substring(c + 1).trim()); } catch (Throwable ignored) { }
+                if (nm.isEmpty() || nm.contains(" ")) continue;
+                lines.add(new Partition(nm, kb * 1024L, "FULL", false, true));
+            }
+            if (!lines.isEmpty()) return lines;
+        }
         List<Partition> out = new ArrayList<>();
         if (json.startsWith("{")) {
             JSONObject o = new JSONObject(json);

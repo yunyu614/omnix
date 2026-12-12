@@ -1,0 +1,127 @@
+diff --git a/go.mod b/go.mod
+index c8e013b..2f70e5e 100644
+--- a/go.mod
++++ b/go.mod
+@@ -1,6 +1,6 @@
+ module github.com/ssut/payload-dumper-go
+ 
+-go 1.27.0
++go 1.25.0
+ 
+ require (
+ 	github.com/andybalholm/brotli v1.2.2
+diff --git a/payload/input.go b/payload/input.go
+index 92c3727..dddfd72 100644
+--- a/payload/input.go
++++ b/payload/input.go
+@@ -6,9 +6,15 @@ import (
+ 	"io"
+ 	"os"
+ 	"path"
++	"strings"
+ )
+ 
+ func Open(name string) (*Payload, error) {
++	// 远程链接：按需 Range 读取，不下载整包。
++	// 列分区只读头部几 MB，提取只读选中分区的块。
++	if strings.HasPrefix(name, "http://") || strings.HasPrefix(name, "https://") {
++		return openRemote(name)
++	}
+ 	f, err := os.Open(name)
+ 	if err != nil {
+ 		return nil, err
+@@ -40,6 +46,94 @@ func Open(name string) (*Payload, error) {
+ 	}
+ }
+ 
++// openRemote 用 HTTPReaderAt 处理远程 payload.bin 或 OTA zip。
++func openRemote(url string) (*Payload, error) {
++	h, err := NewHTTPReaderAt(url)
++	if err != nil {
++		return nil, err
++	}
++	h.Warmup()
++	var magic [4]byte
++	if _, err := h.ReadAt(magic[:], 0); err != nil {
++		h.Close()
++		return nil, fmt.Errorf("读取远端首字节失败: %w", err)
++	}
++	switch {
++	case string(magic[:]) == headerMagic:
++		p, err := NewFromReaderAt(h, h.Size())
++		if err != nil {
++			h.Close()
++			return nil, err
++		}
++		p.closers = append(p.closers, h)
++		return p, nil
++	case magic[0] == 'P' && magic[1] == 'K':
++		return openFromZipRA(h, h.Size())
++	default:
++		h.Close()
++		return nil, ErrNotPayload
++	}
++}
++
++// openFromZipRA 从任意 io.ReaderAt 的 zip 中取出 payload.bin。
++// STORED 条目直接当 section 读；压缩条目只能落地临时文件。
++func openFromZipRA(ra io.ReaderAt, size int64) (*Payload, error) {
++	zr, err := zip.NewReader(ra, size)
++	if err != nil {
++		return nil, fmt.Errorf("payload: opening zip archive: %w", err)
++	}
++	entry := findPayloadEntry(zr)
++	if entry == nil {
++		return nil, ErrNotPayload
++	}
++	if entry.Method == zip.Store {
++		offset, err := entry.DataOffset()
++		if err != nil {
++			return nil, fmt.Errorf("payload: locating payload.bin in zip: %w", err)
++		}
++		length := int64(entry.UncompressedSize64)
++		p, err := NewFromReaderAt(io.NewSectionReader(ra, offset, length), length)
++		if err != nil {
++			return nil, err
++		}
++		if c, ok := ra.(io.Closer); ok {
++			p.closers = append(p.closers, c)
++		}
++		return p, nil
++	}
++	// deflate 的 payload.bin 极少见；落到临时文件处理
++	return extractZipEntryToTempRA(ra, entry)
++}
++
++func extractZipEntryToTempRA(ra io.ReaderAt, entry *zip.File) (*Payload, error) {
++	rc, err := entry.Open()
++	if err != nil {
++		return nil, fmt.Errorf("payload: opening payload.bin in zip: %w", err)
++	}
++	defer rc.Close()
++	tmp, err := os.CreateTemp("", "payload_*.bin")
++	if err != nil {
++		return nil, fmt.Errorf("payload: creating temp file: %w", err)
++	}
++	n, err := io.Copy(tmp, rc)
++	if err != nil {
++		tmp.Close()
++		os.Remove(tmp.Name())
++		return nil, fmt.Errorf("payload: extracting payload.bin from zip: %w", err)
++	}
++	p, err := NewFromReaderAt(tmp, n)
++	if err != nil {
++		tmp.Close()
++		os.Remove(tmp.Name())
++		return nil, err
++	}
++	p.tempPath = tmp.Name()
++	if c, ok := ra.(io.Closer); ok {
++		p.closers = append(p.closers, c)
++	}
++	return p, nil
++}
++
+ func openFromZip(f *os.File, size int64) (*Payload, error) {
+ 	zr, err := zip.NewReader(f, size)
+ 	if err != nil {

@@ -828,3 +828,7 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .sum-item:last-child{border-bottom:0}
 .sum-k{font-size:13px;color:var(--dim2)}
 .sum-v{font-size:15px;font-variant-numeric:tabular-nums}
+
+/* 卡片内第一个 link-row 不要顶线，否则和卡片边框叠成双线 */
+.card > .link-row:first-child,
+.glass > .link-row:first-child{border-top:none}

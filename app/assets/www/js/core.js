@@ -7,7 +7,7 @@ const A = window.Android || {};
 /* ================= 状态 ================= */
 const S = {
   // 外观
-  mode: "auto", theme: "ocean", bar: "float", tr: "auto", autoTr: "on",
+  mode: "auto", theme: "celadon", bar: "float", tr: "auto", autoTr: "on",
   // 数据
   subs: [], cache: {}, trCache: {}, dlHist: [], installed: {}, local: {},
   // 当前视图
@@ -96,7 +96,7 @@ function timeLabel(ms) {
 function loadCfg() {
   const g = (k, d) => { try { return A.cfgGet ? A.cfgGet(k, d) : d; } catch (e) { return d; } };
   S.mode  = g("mode", "auto");
-  S.theme = g("theme", "ocean");
+  S.theme = g("theme", "celadon");
   S.bar   = g("bar", "float");
   S.tr    = g("tr", "auto");
   S.autoTr = g("autoTr", "on");

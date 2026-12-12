@@ -177,9 +177,10 @@ final class Env {
         long real = m[0] * 1024L;
         int nominal = nominalGb(real);
         long swap = m[1] * 1024L;
-        // 首页格子窄，用紧凑写法：16 + 6 GB 表示 16 GB 物理 + 6 GB 虚拟
+        // 物理内存用标称档位（MemTotal 必然比标称少 0.5-1 GB，内核保留），
+        // 虚拟内存取 SwapTotal（zram）。两者都来自 /proc/meminfo，不估算。
         long swapGb = swap > 0 ? Math.round(swap / 1024.0 / 1024 / 1024) : 0;
-        if (swapGb >= 1) return String.format(Locale.US, "%d + %d GB", nominal, swapGb);
+        if (swapGb >= 1) return String.format(Locale.US, "%d GB + %d GB 虚拟", nominal, swapGb);
         return String.format(Locale.US, "%d GB", nominal);
     }
 

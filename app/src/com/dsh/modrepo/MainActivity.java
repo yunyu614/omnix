@@ -346,8 +346,29 @@ public class MainActivity extends Activity {
                     }
                     return;
                 }
-                if ("notify".equals(kind) && Build.VERSION.SDK_INT >= 33) {
-                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+                if ("notify".equals(kind)) {
+                    // targetSdk 28 时 POST_NOTIFICATIONS 不会弹运行时授权框，
+                    // 必须直接跳到通知设置页；否则用户点了"去授权"毫无反应
+                    Intent n = null;
+                    int nsdk = Build.VERSION.SDK_INT;
+                    if (nsdk >= 26) {
+                        n = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        n.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else if (nsdk >= 21) {
+                        n = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        n.putExtra("app_package", getPackageName());
+                        n.putExtra("app_uid", getApplicationInfo().uid);
+                    }
+                    if (n != null && getPackageManager().resolveActivity(n, 0) != null) {
+                        n.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(n);
+                        return;
+                    }
+                    // 兜底：应用详情页
+                    Intent d = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    d.setData(Uri.parse("package:" + getPackageName()));
+                    d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(d);
                     return;
                 }
                 if ("root".equals(kind)) {
@@ -402,11 +423,18 @@ public class MainActivity extends Activity {
                     }
                 } else if ("overlay".equals(kind)) {
                     if (sdk >= 23) {
-                        i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
-                        i.setData(Uri.parse("package:" + getPackageName()));
+                        Intent withPkg = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+                        withPkg.setData(Uri.parse("package:" + getPackageName()));
+                        if (getPackageManager().resolveActivity(withPkg, 0) != null) {
+                            i = withPkg;
+                        } else {
+                            // 部分 ROM 只认不带 package 的总列表，带包名会找不到本项目
+                            Intent list = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+                            if (getPackageManager().resolveActivity(list, 0) != null) i = list;
+                        }
                     }
                 }
-                if (i == null) {
+                if (i == null || getPackageManager().resolveActivity(i, 0) == null) {
                     i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                     i.setData(Uri.parse("package:" + getPackageName()));
                 }

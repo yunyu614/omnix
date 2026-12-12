@@ -21,8 +21,10 @@ final class Root {
         {"KernelSU",      "me.weishu.kernelsu"},
         {"KernelSU-Next", "com.rifsxd.ksunext"},
         {"SukiSU Ultra",  "com.sukisu.ultra"},
+        {"SukiSU Nova",   "com.sukisu.nova"},
         {"SukiSU",        "com.sukisu.sukisu"},
         {"ReSukiSU",      "com.resukisu.resukisu"},
+        {"KernelSU Next", "com.rifsxd.ksunext"},
         {"MKSU",          "com.zhuo.mksu"},
         {"Magisk",        "com.topjohnwu.magisk"},
         {"Magisk Alpha",  "io.github.vvb2060.magisk"},
@@ -85,6 +87,8 @@ final class Root {
                 kind = KSU; bin = ksud; name = "KernelSU";
                 version = firstLine(Shell.su(ksud + " --version 2>/dev/null", 6000).out);
                 if (version.isEmpty()) version = Shell.suOut("cat /data/adb/ksu/version 2>/dev/null");
+                // 各 fork 的 CLI 都叫 ksud，版本串里才带实现名
+                name = flavorFromVersion(version, name);
             } else if (!apd.isEmpty()) {
                 kind = APATCH; bin = apd; name = "APatch";
                 version = firstLine(Shell.su(apd + " --version 2>/dev/null", 6000).out);
@@ -251,6 +255,19 @@ final class Root {
             o.put("pmBlocked", Rom.pmBlocked(a));
         } catch (Exception ignored) {}
         return o.toString();
+    }
+
+    /** 从 ksud -V 的输出里认出具体实现，识别不出来就保留原值 */
+    static String flavorFromVersion(String ver, String fallback) {
+        if (ver == null) return fallback;
+        String v = ver.toLowerCase();
+        if (v.contains("resukisu") || v.contains("re-sukisu")) return "ReSukiSU";
+        if (v.contains("sukisu") && v.contains("nova")) return "SukiSU Nova";
+        if (v.contains("sukisu") && v.contains("ultra")) return "SukiSU Ultra";
+        if (v.contains("sukisu")) return "SukiSU";
+        if (v.contains("kernelsu") && v.contains("next")) return "KernelSU-Next";
+        if (v.contains("mksu")) return "MKSU";
+        return fallback;
     }
 
     private static String firstLine(String s) {

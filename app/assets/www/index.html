@@ -45,29 +45,26 @@
         </div>
       </div>
 
-      <!-- 关键参数直接露出，不折叠 -->
-      <div class="metric-grid">
-        <div class="metric"><span>内核</span><b id="d-kernel">—</b></div>
-        <div class="metric"><span>架构</span><b id="d-abi">—</b></div>
-        <div class="metric"><span>分辨率</span><b id="d-screen">—</b></div>
-        <div class="metric"><span>内存</span><b id="d-ram">—</b></div>
-        <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
-        <div class="metric"><span>Root 软件</span><b id="e-mgrname">—</b></div>
-      </div>
+      <!-- 只有主视觉常驻；参数和 Root 细节默认收起 -->
+      <details class="fold">
+        <summary>设备参数</summary>
+        <div class="metric-grid">
+          <div class="metric"><span>内核</span><b id="d-kernel">—</b></div>
+          <div class="metric"><span>架构</span><b id="d-abi">—</b></div>
+          <div class="metric"><span>分辨率</span><b id="d-screen">—</b></div>
+          <div class="metric"><span>内存</span><b id="d-ram">—</b></div>
+          <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
+          <div class="metric"><span>Root 软件</span><b id="e-mgrname">—</b></div>
+        </div>
+      </details>
 
-      <!-- Root 环境并入设备面板 -->
-      <div class="hero-root">
-        <div class="hr-row">
-          <span class="lbl">Selinux</span>
-          <b id="e-selinux">—</b>
-        </div>
-        <div class="hr-row">
-          <span class="lbl">管理器版本</span>
-          <b id="e-mgrver">—</b>
-        </div>
-        <div class="chips" id="env-chips"></div>
+      <details class="fold">
+        <summary>Root 环境</summary>
+        <div class="hr-row"><span class="lbl">Selinux</span><b id="e-selinux">—</b></div>
+        <div class="hr-row"><span class="lbl">管理器版本</span><b id="e-mgrver">—</b></div>
+        <div class="chips" id="env-chips" style="margin-top:8px"></div>
         <button class="btn sm ghost" id="btn-recheck" style="margin-top:10px">重新检测</button>
-      </div>
+      </details>
 
       <details class="fold">
         <summary>更多信息</summary>
@@ -105,16 +102,6 @@
 
   <!-- 模块仓库 -->
   <section class="page" id="p-mod">
-    <div class="glass hero-card">
-      <div class="hero-label">OMNIX / MODULE INDEX</div>
-      <div class="hero-title">模块</div>
-      <div class="hero-sub" id="mod-hero-sub">多仓库聚合 · 搜索 · 收藏</div>
-      <div class="stat-row" style="margin-top:12px">
-        <div class="stat"><b id="mod-stat-total">—</b><span>可用模块</span></div>
-        <div class="stat"><b id="mod-stat-inst">—</b><span>已安装</span></div>
-        <div class="stat"><b id="mod-stat-fav">—</b><span>收藏</span></div>
-      </div>
-    </div>
     <div class="srcseg" id="seg-tab">
       <button data-v="mod" class="on">模块</button>
       <button data-v="lsp">LSP 模块</button>
@@ -208,11 +195,6 @@
 
   <!-- 多功能 -->
   <section class="page" id="p-tools">
-    <div class="glass hero-card">
-      <div class="hero-label">OMNIX / TOOLBOX</div>
-      <div class="hero-title">工具</div>
-      <div class="hero-sub">分区 · 备份 · 字体 · 应用 · 系统</div>
-    </div>
     <div class="tools" id="tool-grid"></div>
   </section>
 
@@ -484,53 +466,12 @@
   </section>
 
   <!-- 订阅与配置 -->
-  <section class="page" id="p-datamgr">
-    <div class="sub-head">
-      <button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <h2>订阅与配置</h2>
-    </div>
 
-    <h2 class="sec first">我的订阅源</h2>
-    <div class="glass card">
-      <div class="set-row">
-        <div class="set-l"><b>自定义源</b><span class="lbl">添加 GitHub 仓库或 JSON 索引作为额外模块源</span></div>
-        <button class="btn sm" id="add-sub">＋ 添加</button>
-      </div>
-      <div id="sub-list" class="subs"></div>
-      <p class="note">仅保存在本机，可随配置一起导出。</p>
-    </div>
-
-    <h2 class="sec">配置备份</h2>
-    <div class="glass card">
-      <div class="set-row">
-        <div class="set-l"><b>导出配置</b><span class="lbl">主题、订阅与开关打包为 JSON</span></div>
-        <button class="btn sm" id="btn-export">导出</button>
-      </div>
-      <div class="set-row">
-        <div class="set-l"><b>导入配置</b><span class="lbl">从配置文件还原全部设置</span></div>
-        <button class="btn sm ghost" id="btn-import">导入</button>
-      </div>
-      <p class="note">导出位置：Download/Omnix/omnix-config-时间.json</p>
-    </div>
-  </section>
 
   <!-- 设置 -->
   <section class="page" id="p-set">
-    <div class="glass hero-card">
-      <div class="hero-label">OMNIX / ACCOUNT</div>
-      <div class="hero-title">我的</div>
-      <div class="hero-sub" id="set-hero-sub">设置 · 权限 · 外观 · 关于</div>
-    </div>
 
     <h2 class="sec">设置</h2>
-    <div class="card" id="adapt-card">
-      <div class="set-row">
-        <div class="set-l"><b>机型 / 管理器适配</b><span class="lbl" id="adapt-line">检测中…</span></div>
-        <button class="btn sm ghost" id="adapt-refresh">重测</button>
-      </div>
-      <div id="adapt-quirks" class="quirk-list"></div>
-    </div>
-
     <div class="card">
       <div class="row-head"><b>模块简介翻译</b></div>
       <p class="note" style="margin:0 0 10px">模块列表里的英文简介按这里的设置翻译；关闭后只显示原文。</p>
