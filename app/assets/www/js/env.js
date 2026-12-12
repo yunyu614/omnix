@@ -17,7 +17,7 @@ function fillEnv(e) {
 
   // 封面副标题 + Root 环形
   const bm = [e.brand, e.model].filter(Boolean).join(" ");
-  set("home-sub", (bm || "未识别设备") + (e.rom ? " · " + e.rom : ""));
+  set("home-sub", bm || "未识别设备");
   const ring = $("root-ring");
   if (ring) {
     const pct = root ? 100 : 0;
@@ -27,7 +27,7 @@ function fillEnv(e) {
   }
   set("set-hero-sub", "Omnix " + (A.version ? A.version() : "") + " · " + (mgrs.length ? mgrs[0].name : "无 Root"));
   set("d-android", e.android || "—");
-  set("home-rom", [e.rom, e.vendorLabel].filter(Boolean).join(" · ") || "—");
+  set("home-rom", [e.romName, e.rom].filter(Boolean).slice(0, 2).join(" · ") || "—");
   set("d-kernel", e.kernel);
   set("d-ram", e.ram);
   set("d-screen", e.screen);

@@ -314,7 +314,8 @@ html[data-mode="night"] .glass::before{opacity:.22}
   -webkit-backdrop-filter:blur(46px) saturate(2.2) brightness(1.06);
   backdrop-filter:blur(46px) saturate(2.2) brightness(1.06);
   will-change:backdrop-filter;
-  transform:translateZ(0);
+  /* 必须保留 translateX(-50%)，否则底栏会偏到右边被屏幕切掉 */
+  transform:translateX(-50%) translateZ(0);
   border:1px solid var(--line);
   border:1px solid color-mix(in srgb,var(--line) 65%,#fff 35%);
   box-shadow:
@@ -837,7 +838,7 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .glass > .link-row:first-child{border-top:none}
 
 /* ================= 设备面板（重做） ================= */
-.dev-panel{padding:18px 18px 14px}
+.dev-panel{padding:18px 18px 18px}
 .dp-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
 .dp-label{font-size:9.5px;font-weight:800;letter-spacing:2.2px;color:var(--acc1);opacity:.85;margin-bottom:6px}
 .dp-model{font-size:15px;font-weight:700;letter-spacing:-.2px;line-height:1.35;word-break:break-word}
@@ -852,12 +853,12 @@ html[data-mode="night"] .glass::before{opacity:.22}
 .dp-ring-txt b{font-size:9.5px;font-weight:800;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-ring-txt span{font-size:7px;letter-spacing:.9px;color:var(--mut);font-weight:800}
 
-.dp-android{display:flex;align-items:baseline;gap:8px;margin:16px 0 4px}
+.dp-android{display:flex;align-items:baseline;gap:8px}
 .dp-a-num{font-size:44px;font-weight:800;letter-spacing:-2px;line-height:1;color:var(--acc1);
   font-variant-numeric:tabular-nums}
 .dp-a-cap{font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.4px}
 
-.dp-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.dp-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .dp-q{background:rgba(var(--glass-rgb),.18);border:1px solid var(--line);border-radius:14px;
   padding:9px 10px;display:flex;flex-direction:column;gap:2px;min-width:0;
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -909,9 +910,9 @@ html[data-mode="night"] .glass::before{opacity:.22}
 
 /* ================= 首页：只展示，不滚动 ================= */
 #scroll.no-scroll{overflow:hidden}
-#p-home.on{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0}
-#p-home .dev-panel{flex:none}
-.home-summary{flex:1;min-height:0;padding:14px 18px;display:flex;flex-direction:column;justify-content:center}
+#p-home.on{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;justify-content:flex-start}
+#p-home .dev-panel{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between}
+.home-summary{flex:0 0 auto;padding:6px 18px}
 .hs-row{display:flex;align-items:center;justify-content:space-between;
   padding:11px 0;border-bottom:1px solid var(--line)}
 .hs-row:last-child{border-bottom:0}

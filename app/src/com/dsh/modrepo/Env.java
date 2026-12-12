@@ -76,7 +76,19 @@ final class Env {
             o.put("kernel", kern == null ? "" : kern);
             o.put("fp", Build.FINGERPRINT == null ? "" : Build.FINGERPRINT);
 
-            DisplayMetrics dm = a.getResources().getDisplayMetrics();
+            // 用真实分辨率，getDisplayMetrics 给的是去掉状态栏/导航栏的可用区域
+            DisplayMetrics dm = new DisplayMetrics();
+            try {
+                android.view.WindowManager wm =
+                        (android.view.WindowManager) a.getSystemService(android.content.Context.WINDOW_SERVICE);
+                if (wm != null && wm.getDefaultDisplay() != null) {
+                    wm.getDefaultDisplay().getRealMetrics(dm);
+                } else {
+                    dm = a.getResources().getDisplayMetrics();
+                }
+            } catch (Throwable t) {
+                dm = a.getResources().getDisplayMetrics();
+            }
             o.put("screen", dm.widthPixels + " × " + dm.heightPixels);
             o.put("density", String.valueOf(dm.densityDpi));
             o.put("ram", ram());
@@ -183,8 +195,9 @@ final class Env {
             while ((l = r.readLine()) != null) {
                 if (first) { first = false; continue; }  // 表头
                 String[] p = l.trim().split("\\s+");
-                if (p.length >= 4) {
-                    try { sum += Long.parseLong(p[3]); } catch (Throwable ignored) { }
+                // 列序：Filename Type Size Used Priority
+                if (p.length >= 3) {
+                    try { sum += Long.parseLong(p[2]); } catch (Throwable ignored) { }
                 }
             }
             r.close();
