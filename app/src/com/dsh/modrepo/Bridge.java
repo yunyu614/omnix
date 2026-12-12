@@ -858,6 +858,8 @@ final class Bridge {
             o.put("battery", ignoresBattery());
             o.put("autostart", autoStartState());
             o.put("overlay", canDrawOverlays());
+            int n = appListCount();
+            o.put("applist", n < 0 ? null : (n >= 30));
         } catch (Throwable ignored) {}
         return o.toString();
     }
@@ -1057,6 +1059,13 @@ final class Bridge {
         } catch (Exception e) {
             return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
         }
+    }
+
+    /** 已安装应用数量：Android 11+ 如果包可见性被限制，这个数字会明显偏小 */
+    @JavascriptInterface public int appListCount() {
+        try {
+            return ctx.getPackageManager().getInstalledApplications(0).size();
+        } catch (Throwable e) { return -1; }
     }
 
     /* ---- 缓存 ---- */

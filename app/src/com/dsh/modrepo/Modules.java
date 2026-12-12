@@ -79,8 +79,14 @@ final class Modules {
         JSONArray arr = new JSONArray();
         try {
             java.util.Set<String> paths = new java.util.HashSet<String>();
-            String dump = Shell.su("strings /data/adb/lspd/config/modules_config.db 2>/dev/null "
-                    + "| grep -oE '/data/(app|priv-app)/[^ ]*\\.apk' | sort -u", 12000).out;
+            // 直接对 sqlite 做二进制 grep：容器和部分 ROM 没有 strings，
+            // 而且 LSPosed 不同版本的配置路径不一样，全部试一遍
+            String dump = Shell.su(
+                    "for f in /data/adb/lspd/config/modules_config.db "
+                  + "/data/adb/modules/zygisk_lsposed/config/modules_config.db "
+                  + "/data/adb/lspd/config/modules.db; do "
+                  + "[ -f \"$f\" ] && grep -a -oE '/data/(app|priv-app)/[^ ]*\\.apk' \"$f\"; "
+                  + "done | sort -u", 15000).out;
             for (String l : dump.split("\n")) {
                 l = l.trim();
                 if (!l.isEmpty()) paths.add(l);

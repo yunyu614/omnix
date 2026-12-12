@@ -70,6 +70,7 @@ function importConfigText(txt) {
 
 const PERMS = [
   { k: "root",      n: "Root 授权",     d: "刷入模块、冻结应用、分区操作、字库替换都依赖它" },
+  { k: "applist",   n: "应用列表",      d: "列出已安装应用用于冻结/导出；被限制时列表会明显不全" },
   { k: "storage",   n: "存储读写",      d: "下载文件、导出 APK / 备份到 Download" },
   { k: "allFiles",  n: "所有文件访问",  d: "Android 11+ 访问 Download/DSH-Go 等真实目录；不授权只能写私有目录" },
   { k: "install",   n: "安装未知应用",  d: "下载 APK 后直接调用系统安装器" },
@@ -409,7 +410,8 @@ const OB_ITEMS = [
   { k: "allFiles", n: "所有文件访问", d: "Android 11+ 访问 Download 等真实目录" },
   { k: "install",  n: "安装未知应用", d: "下载 APK 后直接调起安装器" },
   { k: "battery",  n: "电池优化白名单", d: "长下载、解包不会被系统冻结" },
-  { k: "root",     n: "Root 授权",    d: "刷模块、冻结应用、分区工具依赖它" }
+  { k: "root",     n: "Root 授权",    d: "刷模块、冻结应用、分区工具依赖它" },
+  { k: "applist",  n: "应用列表",     d: "列出已安装应用用于冻结/导出" }
 ];
 
 function renderOnboard() {

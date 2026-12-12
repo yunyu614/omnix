@@ -230,17 +230,15 @@ final class Env {
         long real = m[0] * 1024L;
         int nominal = nominalGb(real);
         long swap = m[1] * 1024L;
-        // 物理内存用标称档位（MemTotal 必然比标称少 0.5-1 GB，内核保留），
-        // 虚拟内存取 SwapTotal（zram）。两者都来自 /proc/meminfo，不估算。
-        long swapGb = swap > 0 ? Math.round(swap / 1024.0 / 1024 / 1024) : 0;
-        if (swapGb >= 1) return String.format(Locale.US, "%d GB + %d GB 虚拟", nominal, swapGb);
+        // 只显示物理内存；虚拟内存单独在 swap 字段里给，避免一格塞两段数字被截断
         return String.format(Locale.US, "%d GB", nominal);
     }
 
     private static String memSwapText() {
         long[] m = meminfo();
         if (m[1] <= 0) return "";
-        return String.format(Locale.US, "%.1f GB", m[1] * 1024.0 / 1024 / 1024 / 1024);
+        long gb = Math.round(m[1] * 1024.0 / 1024 / 1024 / 1024);
+        return gb < 1 ? String.format(Locale.US, "%.0f MB", m[1] / 1024.0) : gb + " GB";
     }
 
     /** 详情里保留真实值，避免"标称 16 实际 15.3"的困惑 */

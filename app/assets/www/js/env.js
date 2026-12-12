@@ -30,6 +30,7 @@ function fillEnv(e) {
   set("home-rom", [e.romName, e.rom].filter(Boolean).slice(0, 2).join(" · ") || "—");
   set("d-kernel", e.kernel);
   set("d-ram", e.ram);
+  set("d-swap", e.swap || "无");
   set("d-screen", e.screen);
   set("d-cpu", e.cpu);
 }
