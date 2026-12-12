@@ -242,6 +242,16 @@
 (function () {
   var F = { uri: "", path: "", items: [], picked: {}, reqId: "" };
   function $(id) { return document.getElementById(id); }
+  // 注意：外层 IIFE 的 human 在这里不可见，必须自带一份
+  function human(b) {
+    if (!b || b < 0) return "—";
+    if (b < 1024) return b + " B";
+    var k = b / 1024;
+    if (k < 1024) return k.toFixed(1) + " KB";
+    var m = k / 1024;
+    if (m < 1024) return m.toFixed(1) + " MB";
+    return (m / 1024).toFixed(2) + " GB";
+  }
   function newReq() { return "f" + Date.now() + Math.random().toString(36).slice(2, 6); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 

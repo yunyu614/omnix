@@ -13,6 +13,13 @@ for f in app/assets/www/js/*.js; do
   if node --check "$f" 2>/dev/null; then pass "$f"; else fail "$f"; fi
 done
 
+echo "[1b] JS 运行时加载（按 index.html 顺序 + DOM 桩）"
+if node test/jsload.js > build-logs/jsload.log 2>&1; then
+  pass "10 个脚本加载无异常"
+else
+  fail "JS 加载异常（见 build-logs/jsload.log）"
+fi
+
 echo "[2] 禁止 Java lambda / 方法引用（no-desugaring）"
 LAM=$(grep -rn --include="*.java" -E '(\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)\s*->|::' app/src 2>/dev/null | grep -v '^\s*//' | wc -l)
 [ "$LAM" -eq 0 ] && pass "无 lambda/方法引用" || fail "发现 $LAM 处 lambda/方法引用"
