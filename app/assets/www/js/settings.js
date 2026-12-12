@@ -446,3 +446,47 @@ $("btn-legal").onclick = () => showSheet("侵权与免责说明", LEGAL);
     };
   });
 })();
+
+/* ================= Root 管理器能力矩阵 ================= */
+(function bindRootCaps() {
+  function $(id) { return document.getElementById(id); }
+  function yn(v) { return v ? '<span class="good">可用</span>' : '<span class="bad">不可用</span>'; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function render() {
+    var box = $("caps-box");
+    if (!box) return;
+    var c = {};
+    try { c = JSON.parse(A.rootCaps ? A.rootCaps() : "{}"); } catch (e) { c = {}; }
+    if (!c || !c.manager) { box.innerHTML = '<span class="bad">无法探测</span>'; return; }
+
+    var h = '<div class="row-head" style="margin-bottom:8px"><b>' + esc(c.manager) +
+      '</b><span class="lbl">' + esc(c.version || "") + '</span></div>';
+    h += '<div class="metric-grid">';
+    h += '<div class="metric"><span>Shell</span><b>' + (c.shell ? "有" : "无") + '</b></div>';
+    h += '<div class="metric"><span>模块列表</span><b>' + (c.list ? "可" : "否") + '</b></div>';
+    h += '<div class="metric"><span>安装</span><b>' + (c.install ? "可" : "否") + '</b></div>';
+    h += '<div class="metric"><span>启停</span><b>' + (c.toggle ? "可" : "否") + '</b></div>';
+    h += '<div class="metric"><span>卸载</span><b>' + (c.uninstall ? "可" : "否") + '</b></div>';
+    h += '<div class="metric"><span>挂载</span><b>' + esc(c.mountBackend || "—") + '</b></div>';
+    h += '</div>';
+
+    if (c.moduleDir) h += '<div class="note">模块目录：' + esc(c.moduleDir) + '</div>';
+    if (c.installer) h += '<div class="note">安装命令：' + esc(c.installer) + '</div>';
+
+    if (c.unsupported && c.unsupported.length) {
+      h += '<div class="note warn">不支持：' + c.unsupported.map(esc).join("；") + '</div>';
+    }
+    if (c.evidence && c.evidence.length) {
+      h += '<details class="fold"><summary>检测依据（' + c.evidence.length + ' 条）</summary><div class="note">' +
+        c.evidence.map(esc).join("<br>") + '</div></details>';
+    }
+    box.innerHTML = h;
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var b = $("caps-refresh");
+    if (b) b.onclick = render;
+    if (A.rootCaps) render();
+  });
+})();

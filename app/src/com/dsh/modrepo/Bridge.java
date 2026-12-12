@@ -1204,4 +1204,13 @@ final class Bridge {
             }
         });
     }
+
+    /** Root 管理器能力矩阵（每次调用都重新探测，结果带证据） */
+    @JavascriptInterface public String rootCaps() {
+        try {
+            return RootCaps.json(host);
+        } catch (Throwable e) {
+            return "{\"manager\":\"探测失败\",\"unsupported\":[\"" + e.getClass().getSimpleName() + "\"]}";
+        }
+    }
 }
