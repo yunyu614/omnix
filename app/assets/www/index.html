@@ -49,49 +49,16 @@
 
       <div class="dp-quick">
         <div class="dp-q"><b id="d-ram">—</b><span>内存</span></div>
-        <div class="dp-q"><b id="d-kernel">—</b><span>内核</span></div>
+        <div class="dp-q"><b id="d-cpu">—</b><span>处理器</span></div>
         <div class="dp-q"><b id="d-screen">—</b><span>屏幕</span></div>
-      </div>
-
-      <div class="dp-folds">
-        <details class="dp-fold">
-          <summary>设备参数</summary>
-          <div class="metric-grid">
-            <div class="metric"><span>架构</span><b id="d-abi">—</b></div>
-            <div class="metric"><span>设备代号</span><b id="d-device">—</b></div>
-            <div class="metric"><span>Root 软件</span><b id="e-mgrname">—</b></div>
-          </div>
-        </details>
-        <details class="dp-fold">
-          <summary>Root 环境</summary>
-          <div class="hr-row"><span class="lbl">SELinux</span><b id="e-selinux">—</b></div>
-          <div class="hr-row"><span class="lbl">管理器版本</span><b id="e-mgrver">—</b></div>
-          <div class="chips" id="env-chips" style="margin:8px 0 10px"></div>
-          <button class="btn sm ghost" id="btn-recheck" style="margin-bottom:12px">重新检测</button>
-        </details>
-        <details class="dp-fold">
-          <summary>更多信息</summary>
-          <div class="metric-grid">
-            <div class="metric wide"><span>品牌 / 型号</span><b id="d-model">—</b></div>
-            <div class="metric wide"><span>处理器</span><b id="d-cpu">—</b></div>
-            <div class="metric wide"><span>系统版本</span><b id="d-rom">—</b></div>
-            <div class="metric wide"><span>构建指纹</span><b id="d-fp">—</b></div>
-          </div>
-          <button class="btn sm ghost" id="dev-more" style="margin-bottom:12px">查看完整设备详情</button>
-        </details>
       </div>
     </div>
 
-    <!-- 状态摘要：改成清单式 -->
-    <div class="glass card">
-      <div class="row-head"><b>状态摘要</b><span class="lbl" id="health-at">—</span></div>
-      <div class="sum-list">
-        <div class="sum-item"><span class="sum-k">Root 模块</span><b class="sum-v" id="mc-root">—</b></div>
-        <div class="sum-item"><span class="sum-k">Xposed 模块</span><b class="sum-v" id="mc-xp">—</b></div>
-        <div class="sum-item"><span class="sum-k">进行中任务</span><b class="sum-v" id="home-task">0</b></div>
-      </div>
-      <div class="chips" id="health-chips" style="margin-top:10px"></div>
-      <div class="note" id="home-warn" style="display:none"></div>
+    <!-- 状态摘要：纯展示 -->
+    <div class="glass home-summary">
+      <div class="hs-row"><span>Root 模块</span><b id="mc-root">—</b></div>
+      <div class="hs-row"><span>Xposed 模块</span><b id="mc-xp">—</b></div>
+      <div class="hs-row"><span>进行中任务</span><b id="home-task">0</b></div>
     </div>
   </section>
 
@@ -249,70 +216,7 @@
     </div>
   </section>
 
-  <section class="page" id="p-payload">
-    <div class="bar"><h2>在线 OTA 分区提取</h2></div>
-    <div class="note">直接读远程 OTA，只下载选中分区的数据；只读，不刷写手机。</div>
 
-    <div class="card">
-      <label class="field"><input id="pay-url" placeholder="粘贴 OTA ZIP / payload.bin 直链" autocomplete="off" /></label>
-      <div class="card-actions">
-        <button class="btn" id="pay-parse-url">解析链接</button>
-        <button class="btn ghost" id="pay-pick">本地文件</button>
-      </div>
-      <div class="note" id="pay-src-label">未选择来源</div>
-      <div id="pay-probe-box" class="note" style="display:none"></div>
-    </div>
-
-    <div class="card" id="pay-info" style="display:none">
-      <div class="row-head"><b>固件信息</b><span class="ota-type" id="pay-type">—</span></div>
-      <div class="ota-meta">
-        <div><b id="pay-m-size">—</b><span>文件大小</span></div>
-        <div><b id="pay-m-count">—</b><span>分区数</span></div>
-        <div><b id="pay-m-sel">—</b><span>已选分区</span></div>
-        <div><b id="pay-m-dl">—</b><span>预计下载</span></div>
-      </div>
-    </div>
-
-    <div class="card" id="pay-parts-card" style="display:none">
-      <div class="ota-toolbar">
-        <button class="btn sm ghost" id="pay-selall">全选</button>
-        <button class="btn sm ghost" id="pay-selnone">清空</button>
-        <span class="ota-sel" id="pay-sel-count">0 / 0</span>
-      </div>
-      <div class="ota-list" id="pay-parts"></div>
-    </div>
-
-    <div class="card" id="pay-out-card" style="display:none">
-      <div class="set-row">
-        <div class="set-l"><b>输出目录</b><span class="lbl" id="pay-out-label">—</span></div>
-      </div>
-      <div class="set-row">
-        <div class="set-l"><b>并发</b><span class="lbl" id="pay-conc-label">4</span></div>
-        <button class="btn sm ghost" id="pay-conc-minus">−</button>
-        <button class="btn sm ghost" id="pay-conc-plus">＋</button>
-      </div>
-      <div class="card-actions">
-        <button class="btn" id="pay-start">开始提取</button>
-        <button class="btn ghost" id="pay-cancel" style="display:none">取消</button>
-      </div>
-    </div>
-
-    <div class="card" id="pay-result" style="display:none"></div>
-
-    <div class="card" id="fw-card">
-      <div class="row-head"><b>Fastboot / Factory 镜像提取</b></div>
-      <div class="note">选择本地的 tgz / tar / zip 固件包，列出里面的镜像，按需提取。</div>
-      <div class="card-actions">
-        <button class="btn sm" id="fw-pick">选择固件包</button>
-      </div>
-      <div class="note" id="fw-src-label">未选择</div>
-      <div id="fw-list" class="list" style="display:none"></div>
-      <div class="card-actions" id="fw-actions" style="display:none">
-        <button class="btn sm" id="fw-extract">提取选中</button>
-      </div>
-      <div id="fw-result" class="note"></div>
-    </div>
-  </section>
 
   <section class="page" id="p-theme-maker">
     <div class="bar"><h2>字体主题包制作</h2></div>
@@ -566,6 +470,15 @@
   </div>
 </div>
 
+<div id="onboard" class="hidden">
+  <div class="onboard-card">
+    <div class="ob-title">先授予几个权限</div>
+    <div class="ob-sub">不授权的话，对应功能会拿不到数据或直接用不了</div>
+    <div id="ob-list"></div>
+    <button class="btn full" id="ob-done">我已知晓，开始使用</button>
+  </div>
+</div>
+
 <div id="welcome" class="hidden">
   <div class="sheet-card">
     <h2>欢迎使用 Omnix</h2>
@@ -584,7 +497,6 @@
 <script src="js/tools.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/theme-maker.js"></script>
-<script src="js/payload.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

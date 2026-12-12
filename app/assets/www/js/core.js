@@ -260,6 +260,9 @@ function updateDepth() {
 }
 
 function renderView(v) {
+  // 首页只做展示：禁掉整页上下滚动，内容必须在一屏内
+  var sc = document.getElementById("scroll");
+  if (sc) sc.classList.toggle("no-scroll", v.kind === "main" && v.page === "home");
   if (v.kind === "main") {
     S.page = v.page; S.sub = null;
     $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.p === v.page));
@@ -310,17 +313,6 @@ const EVENTS = {
   dlp:       d => onDl(d, "dlp"),
   dlt:       d => onDl(d, "dlt"),
   fontpicked: d => { if (typeof onFontPicked === "function") onFontPicked(d); },
-  otapicked:  d => { if (typeof onOtaPicked === "function") onOtaPicked(d); },
-  pay_list:   d => { if (typeof onPayList === "function") onPayList(d); },
-  pay_list_start: d => { },
-  pay_extract_start: d => { if (typeof onPayExtractStart === "function") onPayExtractStart(d); },
-  pay_progress: d => { if (typeof onPayProgress === "function") onPayProgress(d); },
-  pay_done:   d => { if (typeof onPayDone === "function") onPayDone(d); },
-  pay_state:  d => { if (typeof onPayState === "function") onPayState(d); },
-  probe_done: d => { if (typeof onProbeDone === "function") onProbeDone(d); },
-  fwpicked:  d => { if (typeof onFwPicked === "function") onFwPicked(d); },
-  fw_list:   d => { if (typeof onFwList === "function") onFwList(d); },
-  fw_done:   d => { if (typeof onFwDone === "function") onFwDone(d); },
   sys:       d => onSys(d),
   installed: d => onInstalled(d),
   frozen:    d => onFrozen(d),

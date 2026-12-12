@@ -153,7 +153,24 @@ final class Env {
         // SwapTotal 可能是 0，这里用 /proc/swaps 再确认一次
         long swapByFile = swapsTotalKb();
         if (swapByFile > swap) swap = swapByFile;
+        // 最后再兜一次 zram 块设备（部分 ROM 不把 zram 计入 SwapTotal）
+        if (swap == 0) swap = zramBytes() / 1024;
         return new long[]{total, swap};
+    }
+
+    /** zram 设备大小（字节），读不到返回 0 */
+    private static long zramBytes() {
+        long sum = 0;
+        for (int i = 0; i < 8; i++) {
+            try {
+                BufferedReader r = new BufferedReader(
+                        new FileReader("/sys/block/zram" + i + "/disksize"));
+                String l = r.readLine();
+                r.close();
+                if (l != null) sum += Long.parseLong(l.trim());
+            } catch (Throwable ignored) { }
+        }
+        return sum;
     }
 
     /** /proc/swaps 里各分区的 Size 列合计（KB） */
@@ -221,7 +238,54 @@ final class Env {
                 m[0] * 1024.0 / 1024 / 1024 / 1024);
     }
 
+    /** 常见高通/联发科平台号 → 市售名称，读不到就原样显示平台号 */
+    private static String socLabel(String id) {
+        if (id == null || id.isEmpty()) return "";
+        String u = id.toUpperCase();
+        if (u.startsWith("SM8750") || u.startsWith("SM8850")) return "骁龙 8 至尊版";
+        if (u.startsWith("SM8650")) return "骁龙 8 Gen 3";
+        if (u.startsWith("SM8550")) return "骁龙 8 Gen 2";
+        if (u.startsWith("SM8475")) return "骁龙 8+ Gen 1";
+        if (u.startsWith("SM8450")) return "骁龙 8 Gen 1";
+        if (u.startsWith("SM7675") || u.startsWith("SM7635")) return "骁龙 7+ Gen 3";
+        if (u.startsWith("SM7550")) return "骁龙 7 Gen 3";
+        if (u.startsWith("SM7475")) return "骁龙 7+ Gen 2";
+        if (u.startsWith("MT6989")) return "天玑 9300";
+        if (u.startsWith("MT6985")) return "天玑 9200";
+        if (u.startsWith("MT6983")) return "天玑 9000";
+        if (u.startsWith("MT6897")) return "天玑 8300";
+        return id;
+    }
+
+    private static String prop(String key) {
+        try {
+            Process p = Runtime.getRuntime().exec(new String[]{"getprop", key});
+            BufferedReader r = new BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+            String line = r.readLine();
+            r.close();
+            return line == null ? "" : line.trim();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * 处理器名称。Android 12+ 有 ro.soc.model（准确），
+     * 低版本退回 ro.board.platform / ro.hardware / cpuinfo。
+     */
     static String cpuName() {
+        String id = "";
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != null) id = Build.SOC_MODEL.trim();
+        } catch (Throwable ignored) { }
+        if (id.isEmpty()) id = prop("ro.soc.model");
+        String label = socLabel(id);
+        if (!label.isEmpty()) return label;
+
+        String plat = prop("ro.board.platform");
+        if (plat.isEmpty()) plat = prop("ro.hardware");
+        if (!plat.isEmpty()) return socLabel(plat);
+
         try {
             BufferedReader r = new BufferedReader(new FileReader("/proc/cpuinfo"));
             String l, hw = "";

@@ -75,8 +75,7 @@ const PERMS = [
   { k: "install",   n: "安装未知应用",  d: "下载 APK 后直接调用系统安装器" },
   { k: "notify",    n: "通知",          d: "下载完成、模块安装结果、后台任务提示" },
   { k: "battery",   n: "电池优化白名单", d: "长任务（下载大 ROM、解包）不被系统中途冻结" },
-  { k: "autostart", n: "自启动 / 后台", d: "小米等 ROM 需单独允许，否则进程被系统清理" },
-  { k: "overlay",   n: "悬浮窗",        d: "可选：需要浮层提示时才授权" }
+  { k: "autostart", n: "自启动 / 后台", d: "小米等 ROM 需单独允许，否则进程被系统清理" }
 ];
 
 function renderPerms() {
@@ -402,3 +401,51 @@ $("btn-legal").onclick = () => showSheet("侵权与免责说明", LEGAL);
     if (A.rootCaps) render();
   });
 })();
+
+/* ================= 首次启动：授权引导 ================= */
+
+const OB_ITEMS = [
+  { k: "storage",  n: "存储读写",     d: "下载文件、导出 APK 到 Download" },
+  { k: "allFiles", n: "所有文件访问", d: "Android 11+ 访问 Download 等真实目录" },
+  { k: "install",  n: "安装未知应用", d: "下载 APK 后直接调起安装器" },
+  { k: "battery",  n: "电池优化白名单", d: "长下载、解包不会被系统冻结" },
+  { k: "root",     n: "Root 授权",    d: "刷模块、冻结应用、分区工具依赖它" }
+];
+
+function renderOnboard() {
+  const box = document.getElementById("ob-list");
+  if (!box) return;
+  let st = {};
+  try { st = JSON.parse(A.permStatus ? A.permStatus() : "{}"); } catch (e) { st = {}; }
+  box.innerHTML = OB_ITEMS.map(it => {
+    const v = st[it.k];
+    const ok = v === true;
+    return `<div class="ob-item">
+      <span class="ob-dot ${ok ? "ok" : ""}"></span>
+      <div class="ob-info"><b>${esc(it.n)}${ok ? "（已授权）" : ""}</b><span>${esc(it.d)}</span></div>
+      ${ok ? "" : `<button class="btn sm ghost" data-ob="${it.k}">去授权</button>`}
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-ob]").forEach(b => {
+    b.onclick = () => {
+      A.openPerm(b.dataset.ob);
+      setTimeout(renderOnboard, 1600);
+    };
+  });
+}
+
+function showOnboard() {
+  const el = document.getElementById("onboard");
+  if (!el) return;
+  renderOnboard();
+  el.classList.remove("hidden");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const done = document.getElementById("ob-done");
+  if (done) done.onclick = () => {
+    const el = document.getElementById("onboard");
+    if (el) el.classList.add("hidden");
+    try { if (A.cfgSet) A.cfgSet("onboarded", "1"); } catch (e) { }
+  };
+});

@@ -1059,241 +1059,40 @@ final class Bridge {
         }
     }
 
-    // ---- ROM / OTA 分区提取（只读，不刷写）----
+    /* ---- 缓存 ---- */
 
-    private com.dsh.modrepo.payload.PayloadEngine payEng;
-    private volatile boolean payCancel;
-    private com.dsh.modrepo.payload.PayloadEngine.CancelCheck payCheck = new com.dsh.modrepo.payload.PayloadEngine.CancelCheck() {
-        public boolean isCancelled() { return payCancel; }
-    };
-
-    private com.dsh.modrepo.payload.PayloadEngine pe() {
-        if (payEng == null) payEng = new com.dsh.modrepo.payload.PayloadEngine(ctx);
-        return payEng;
+    private static long dirSize(java.io.File f) {
+        if (f == null || !f.exists()) return 0;
+        if (f.isFile()) return f.length();
+        long n = 0;
+        java.io.File[] fs = f.listFiles();
+        if (fs != null) for (java.io.File c : fs) n += dirSize(c);
+        return n;
     }
 
-    @JavascriptInterface public void payloadPick() { host.pickOta(); }
-
-    @JavascriptInterface public void fwPick() { host.pickFirmware(); }
-
-    /** 解析 payload 或 OTA zip，返回分区表 JSON。 */
-    @JavascriptInterface public void payloadList(final String uriStr) {
-        payloadList(uriStr, "");
-    }
-
-    @JavascriptInterface public void payloadList(final String uriStr, final String reqId) {
-        try {
-            host.emit("pay_list_start", uriStr);
-            // http(s) 直链：交给引擎自己按 Range 读远程 OTA，不落整包
-            // content:// 或路径：先流式复制到 cache
-            final String local;
-            if (uriStr.startsWith("http://") || uriStr.startsWith("https://")) {
-                local = uriStr;
-            } else {
-                local = pe().localize(android.net.Uri.parse(uriStr), ctx.getCacheDir(), null);
-            }
-            pe().list(local, new com.dsh.modrepo.payload.PayloadEngine.ListCb() {
-                public void onList(java.util.List<com.dsh.modrepo.payload.PayloadEngine.Partition> parts,
-                                   String device, String version, String err) {
-                    try {
-                        org.json.JSONObject o = new org.json.JSONObject();
-                        o.put("ok", err == null);
-                        o.put("error", err == null ? "" : err);
-                        org.json.JSONArray arr = new org.json.JSONArray();
-                        if (parts != null) {
-                            for (com.dsh.modrepo.payload.PayloadEngine.Partition p : parts) {
-                                org.json.JSONObject po = new org.json.JSONObject();
-                                po.put("name", p.name);
-                                po.put("size", p.size);
-                                po.put("op", p.op);
-                                po.put("needsOld", p.needsOld);
-                                po.put("supported", p.supported);
-                                arr.put(po);
-                            }
-                        }
-                        o.put("partitions", arr);
-                        o.put("device", device == null ? "" : device);
-                        o.put("version", version == null ? "" : version);
-                        o.put("local", local);
-                        o.put("reqId", reqId == null ? "" : reqId);
-                        host.emit("pay_list", o.toString());
-                    } catch (Exception e) {
-                        host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
-                    }
-                }
-            });
-        } catch (Exception e) {
-            host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
+    private static void wipe(java.io.File f) {
+        if (f == null || !f.exists()) return;
+        java.io.File[] fs = f.listFiles();
+        if (fs != null) for (java.io.File c : fs) wipe(c);
+        if (f.isDirectory()) {
+            java.io.File[] rest = f.listFiles();
+            if (rest != null && rest.length > 0) return;   // 删不掉的留着
         }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
     }
-
-    /** 提取选中分区（csv 为空表示全量，由 UI 二次确认后传入全部）。 */
-    @JavascriptInterface public void payloadExtract(final String localPath, final String csv,
-                                                    final String outDir, final int concurrency) {
-        payloadExtract(localPath, csv, outDir, concurrency, "");
-    }
-
-    @JavascriptInterface public void payloadExtract(final String localPath, final String csv,
-                                                    final String outDir, final int concurrency,
-                                                    final String reqId) {
-        payCancel = false;
-        final java.io.File out = new java.io.File(outDir);
-        final java.util.List<String> parts = new java.util.ArrayList<String>();
-        if (csv != null) {
-            for (String x : csv.split(",")) {
-                String t = x.trim();
-                if (t.length() > 0) parts.add(t);
-            }
-        }
-        emitPayState(reqId, "queued", 0, "");
-        pe().extract(localPath, parts, out, concurrency,
-                new com.dsh.modrepo.payload.PayloadEngine.ProgressCb() {
-                    private boolean started = false;
-                    public void onProgress(String phase, int percent, String partition, String line) {
-                        if (!started) { started = true; emitPayState(reqId, "running", 0, ""); }
-                        host.emit("pay_progress", phase + "|" + percent + "|" + partition + "|" + reqId);
-                    }
-                },
-                new com.dsh.modrepo.payload.PayloadEngine.ExtractCb() {
-                    public void onDone(boolean ok, String dir, String err) {
-                        String st = ok ? "completed" : (err != null && (err.contains("取消") || err.contains("已取消")) ? "cancelled" : "failed");
-                        emitPayState(reqId, st, ok ? 100 : -1, err == null ? "" : err);
-                        try {
-                            org.json.JSONObject o = new org.json.JSONObject();
-                            o.put("ok", ok);
-                            o.put("error", err == null ? "" : err);
-                            o.put("dir", dir == null ? "" : dir);
-                            o.put("files", listFiles(dir));
-                            o.put("reqId", reqId == null ? "" : reqId);
-                            host.emit("pay_done", o.toString());
-                        } catch (Exception e) {
-                            host.emit("pay_done", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
-                        }
-                    }
-                }, payCheck);
-    }
-
-    /** 统一的 payload 任务状态事件（交接单 3.2） */
-    private void emitPayState(String reqId, String state, int percent, String error) {
-        try {
-            org.json.JSONObject o = new org.json.JSONObject();
-            o.put("reqId", reqId == null ? "" : reqId);
-            o.put("state", state);
-            o.put("percent", percent);
-            o.put("error", error == null ? "" : error);
-            host.emit("pay_state", o.toString());
-        } catch (Throwable ignored) { }
-    }
-
-    /** 导出资产列表（文件名|大小|路径），供 UI 展示结果。 */
-    private String listFiles(String dir) {
-        try {
-            if (dir == null) return "[]";
-            java.io.File d = new java.io.File(dir);
-            java.io.File[] fs = d.listFiles();
-            if (fs == null) return "[]";
-            org.json.JSONArray arr = new org.json.JSONArray();
-            for (java.io.File f : fs) {
-                if (!f.isFile()) continue;
-                org.json.JSONObject o = new org.json.JSONObject();
-                o.put("name", f.getName());
-                o.put("size", f.length());
-                o.put("path", f.getAbsolutePath());
-                String sha = null;
-                try {
-                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-                    java.io.FileInputStream in = new java.io.FileInputStream(f);
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
-                    in.close();
-                    StringBuilder sb = new StringBuilder();
-                    for (byte b : md.digest()) sb.append(String.format("%02x", b));
-                    sha = sb.toString();
-                } catch (Throwable ignored) { }
-                o.put("sha256", sha == null ? "" : sha);
-                arr.put(o);
-            }
-            return arr.toString();
-        } catch (Exception e) {
-            return "[]";
-        }
-    }
-
-    @JavascriptInterface public void payloadCancel() { payCancel = true; }
-
-    /** 查询引擎是否可用（解压 + 执行探测）。 */
-    @JavascriptInterface public String payloadReady() {
-        try {
-            boolean ok = pe().ensureBinary();
-            return "{\"ok\":" + ok + "}";
-        } catch (Exception e) {
-            return "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}";
-        }
-    }
-
 
     @JavascriptInterface public long cacheSize() {
-        return dirSize(ctx.getCacheDir());
+        try { return dirSize(ctx.getCacheDir()); } catch (Throwable e) { return 0; }
     }
 
     @JavascriptInterface public long clearCache() {
-        long before = dirSize(ctx.getCacheDir());
-        deleteChildren(ctx.getCacheDir());
-        return before - dirSize(ctx.getCacheDir());
-    }
-
-    private static long dirSize(java.io.File d) {
-        if (d == null || !d.exists()) return 0;
-        if (d.isFile()) return d.length();
-        java.io.File[] fs = d.listFiles();
-        if (fs == null) return 0;
-        long t = 0;
-        for (java.io.File f : fs) t += dirSize(f);
-        return t;
-    }
-
-    private static void deleteChildren(java.io.File d) {
-        if (d == null || !d.exists()) return;
-        java.io.File[] fs = d.listFiles();
-        if (fs == null) return;
-        for (java.io.File f : fs) {
-            if (f.isDirectory()) deleteChildren(f);
-            f.delete();
-        }
-    }
-
-    // ---- 链接探测（不下载内容）----
-
-    private final java.util.concurrent.ExecutorService probePool =
-            java.util.concurrent.Executors.newFixedThreadPool(2);
-
-    /** 探测 URL：类型、大小、Range 支持、重定向后的真实地址。异步，走事件 probe_done。 */
-    @JavascriptInterface public void probeUrl(final String url, final String reqId) {
-        probePool.execute(new Runnable() {
-            public void run() {
-                com.dsh.modrepo.download.FirmwareProbe p =
-                        com.dsh.modrepo.download.FirmwareProbe.probe(url);
-                try {
-                    org.json.JSONObject o = new org.json.JSONObject();
-                    o.put("reqId", reqId == null ? "" : reqId);
-                    o.put("url", url);
-                    o.put("finalUrl", p.finalUrl);
-                    o.put("status", p.status);
-                    o.put("contentType", p.contentType);
-                    o.put("length", p.length);
-                    o.put("fileName", p.fileName);
-                    o.put("range", p.rangeSupported);
-                    o.put("type", p.type);
-                    o.put("hint", p.hint);
-                    o.put("error", p.error == null ? "" : p.error);
-                    o.put("ok", p.error == null || p.error.isEmpty());
-                    host.emit("probe_done", o.toString());
-                } catch (Throwable e) {
-                    host.emit("probe_done", "{\"ok\":false,\"error\":\"组装结果失败\",\"reqId\":\"" + (reqId == null ? "" : reqId) + "\"}");
-                }
-            }
-        });
+        try {
+            long before = dirSize(ctx.getCacheDir());
+            java.io.File[] fs = ctx.getCacheDir().listFiles();
+            if (fs != null) for (java.io.File c : fs) wipe(c);
+            return before;
+        } catch (Throwable e) { return 0; }
     }
 
     /** Root 管理器能力矩阵（每次调用都重新探测，结果带证据） */
@@ -1305,90 +1104,5 @@ final class Bridge {
         }
     }
 
-    // ---- Fastboot / Factory 镜像提取 ----
 
-    private final java.util.concurrent.ExecutorService fwPool =
-            java.util.concurrent.Executors.newFixedThreadPool(2);
-
-    /** 列出 Fastboot ROM（tgz/tar）或 Factory ZIP 内的镜像条目 */
-    @JavascriptInterface public void fwList(final String path, final String reqId) {
-        fwPool.execute(new Runnable() {
-            public void run() {
-                try {
-                    final String local;
-                    if (path.startsWith("content://")) {
-                        local = pe().localize(android.net.Uri.parse(path), ctx.getCacheDir(), null);
-                    } else {
-                        local = path;
-                    }
-                    File f = new File(local);
-                    java.util.List<com.dsh.modrepo.firmware.FirmwareExtractor.Item> items =
-                            com.dsh.modrepo.firmware.FirmwareExtractor.list(f);
-                    org.json.JSONArray arr = new org.json.JSONArray();
-                    for (com.dsh.modrepo.firmware.FirmwareExtractor.Item it : items) {
-                        org.json.JSONObject o = new org.json.JSONObject();
-                        o.put("path", it.path);
-                        o.put("size", it.size);
-                        o.put("image", it.image);
-                        arr.put(o);
-                    }
-                    org.json.JSONObject res = new org.json.JSONObject();
-                    res.put("ok", true);
-                    res.put("reqId", reqId == null ? "" : reqId);
-                    res.put("local", local);
-                    res.put("items", arr);
-                    host.emit("fw_list", res.toString());
-                } catch (Throwable e) {
-                    host.emit("fw_list", "{\"ok\":false,\"reqId\":\"" + (reqId == null ? "" : reqId)
-                            + "\",\"error\":\"" + escJson(e.getMessage()) + "\"}");
-                }
-            }
-        });
-    }
-
-    /** 提取选中的镜像条目 */
-    @JavascriptInterface public void fwExtract(final String path, final String csv,
-                                               final String outDir, final String reqId) {
-        fwPool.execute(new Runnable() {
-            public void run() {
-                try {
-                    java.util.List<String> names = new java.util.ArrayList<String>();
-                    if (csv != null) {
-                        for (String x : csv.split(",")) {
-                            String t = x.trim();
-                            if (!t.isEmpty()) names.add(t);
-                        }
-                    }
-                    final String local = path.startsWith("content://")
-                            ? pe().localize(android.net.Uri.parse(path), ctx.getCacheDir(), null)
-                            : path;
-                    java.util.List<com.dsh.modrepo.firmware.FirmwareExtractor.Result> rs =
-                            com.dsh.modrepo.firmware.FirmwareExtractor.extract(
-                                    new File(local), names, new File(outDir));
-                    org.json.JSONArray arr = new org.json.JSONArray();
-                    for (com.dsh.modrepo.firmware.FirmwareExtractor.Result r : rs) {
-                        org.json.JSONObject o = new org.json.JSONObject();
-                        o.put("path", r.path);
-                        o.put("file", r.file == null ? "" : r.file.getAbsolutePath());
-                        o.put("bytes", r.bytes);
-                        o.put("error", r.error == null ? "" : r.error);
-                        arr.put(o);
-                    }
-                    org.json.JSONObject res = new org.json.JSONObject();
-                    res.put("ok", true);
-                    res.put("reqId", reqId == null ? "" : reqId);
-                    res.put("results", arr);
-                    host.emit("fw_done", res.toString());
-                } catch (Throwable e) {
-                    host.emit("fw_done", "{\"ok\":false,\"reqId\":\"" + (reqId == null ? "" : reqId)
-                            + "\",\"error\":\"" + escJson(e.getMessage()) + "\"}");
-                }
-            }
-        });
-    }
-
-    private static String escJson(String s) {
-        if (s == null) return "";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
-    }
 }

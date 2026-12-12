@@ -11,7 +11,6 @@ const MANAGERS = [
 
 /* 工具：不分类，平铺一行两个 */
 const TOOLS = [
-  { id: "payload",    icon: "🗜", n: "在线 OTA 分区提取", d: "远程 ZIP 直读 · 单/多分区" },
   { id: "part",       icon: "💽", n: "镜像分区",     d: "分区导出 / 刷入 · by-name 表" },
   { id: "font",       icon: "🧬", n: "字库备份",     d: "persist / modem / nvdata" },
   { id: "appbackup",  icon: "📤", n: "应用备份",     d: "导出安装包（含 split）" },
@@ -40,7 +39,6 @@ function renderTools() {
 }
 
 function openTool(id) {
-  if (id === "payload") { openSub("payload", "ROM 分区提取", "只读提取，不刷写"); return; }
   if (id === "theme-maker") { openSub("theme-maker", "字体主题包制作", "TTF/OTF → MTZ"); return; }
   if (id === "mgr") {
     openSub("mgr", "管理器收录", "官方 Root 管理器");
@@ -878,13 +876,8 @@ function actionOf(h) {
     return { label: "装为模块", fn: x => askInstall(x.path, x.name) };
   }
   if (t === "rom_ota_zip" || t === "payload_bin") {
-    return { label: "提取分区", fn: x => {
-      go("tools");
-      openSub("payload", "ROM 分区提取", "只读提取，不刷写");
-      const el = document.getElementById("pay-url");
-      if (el && /^https?:/i.test(x.path)) el.value = x.path;
-      toast("已打开分区提取，本地文件请点「选择文件」");
-    }};
+    return { label: "说明", fn: x => showSheet("固件包", x.name + "\n" + x.path
+      + "\n\n已下载，未做任何解析或刷写。", [{ label: "好", pri: true, fn: closeSheet }]) };
   }
   if (t === "partition_image") {
     return { label: "查看", fn: x => showSheet("镜像文件", x.name + "\n" + x.path + "\n\n不会自动刷写。", [{ label: "好", pri: true, fn: closeSheet }]) };

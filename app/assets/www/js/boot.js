@@ -39,16 +39,12 @@ window.onerror = function (m, s, l) {
   // 白屏兜底：首页数据 4 秒没进来就明确报错，而不是一直空白
   setTimeout(function () {
     try {
-      var el = document.getElementById("d-model");
+      var el = document.getElementById("home-sub");
       var sub = document.getElementById("home-sub");
       var empty = (!el || el.textContent === "—" || el.textContent === "");
       if (!empty) return;
-      var warn = document.getElementById("home-warn");
-      if (warn) {
-        warn.style.display = "";
-        warn.innerHTML = "首页数据没有加载出来。可能是原生桥未就绪或脚本异常，"
-          + "点「状态摘要 → 刷新」重试；仍不行请导出诊断报告。";
-      }
+      var sub = document.getElementById("home-rom");
+      if (sub) sub.textContent = "设备信息未加载，请重启应用";
       if (sub) sub.textContent = "数据未加载";
     } catch (e) { }
   }, 4000);
@@ -60,6 +56,10 @@ window.onerror = function (m, s, l) {
   $("welcome-ok").onclick = () => {
     if (A.cfgSet) A.cfgSet("agreed", "1");
     $("welcome").classList.add("hidden");
+    // 首次启动：先让用户把关键权限给掉，否则功能列表会是空的
+    let onboarded = false;
+    try { onboarded = A.cfgGet && A.cfgGet("onboarded", "0") === "1"; } catch (e) { }
+    if (!onboarded && typeof showOnboard === "function") showOnboard();
   };
 
   if (S.probe) {

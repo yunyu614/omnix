@@ -14,15 +14,7 @@ function fillEnv(e) {
 
   // 环形里空间只有 64px，只放第一个管理器名，避免被截成 "Kern..."
   set("e-mgr", mgr ? mgr.name : (root ? "未知" : "无"));
-  set("e-mgrver", mgrs.length ? mgrs[0].ver : "—");
-  set("e-selinux", e.selinux);
-  const romTxt = (e.romName && e.romName.trim()) ? e.romName.trim() : (e.rom || "—");
-  set("e-rom", romTxt + (e.vendorLabel ? " · " + e.vendorLabel : ""));
 
-  $("env-chips").innerHTML = [["Android", e.android], ["SDK", e.sdk], ["架构", e.abi]]
-    .filter(x => x[1]).map(([k, v]) => `<span class="c">${esc(k)} <b>${esc(v)}</b></span>`).join("");
-
-  renderHealth();
   // 封面副标题 + Root 环形
   const bm = [e.brand, e.model].filter(Boolean).join(" ");
   set("home-sub", (bm || "未识别设备") + (e.rom ? " · " + e.rom : ""));
@@ -34,64 +26,18 @@ function fillEnv(e) {
     ring.style.stroke = root ? "var(--acc1)" : "var(--mut)";
   }
   set("set-hero-sub", "Omnix " + (A.version ? A.version() : "") + " · " + (mgrs.length ? mgrs[0].name : "无 Root"));
-  set("d-model", bm || "未识别");
-  set("d-device", e.device || "未识别");
-  set("e-mgrname", mgrs.length ? mgrs.map(m => m.name).join(" / ") : (root ? "未知实现" : "无"));
-  set("d-fp", e.fp || "未识别");
-  set("health-at", "更新于 " + new Date().toLocaleTimeString());
   set("d-android", e.android || "—");
   set("home-rom", [e.rom, e.vendorLabel].filter(Boolean).join(" · ") || "—");
   set("d-kernel", e.kernel);
-  set("d-abi", e.abi);
   set("d-ram", e.ram);
   set("d-screen", e.screen);
   set("d-cpu", e.cpu);
-  set("d-rom", e.rom);
 }
 
-/** 首页能力体检：把「现在能做什么」直接摆出来 */
-function renderHealth() {
-  const box = $("health-chips");
-  if (!box) return;
-  let root = {}, rom = {};
-  try { root = JSON.parse(A.rootInfo ? A.rootInfo() : "{}"); } catch (e) {}
-  try { rom = JSON.parse(A.romInfo ? A.romInfo() : "{}"); } catch (e) {}
 
-  const chip = (name, val, ok) =>
-    `<span class="c">${esc(name)} <b style="${ok === false ? "color:#d9534f" : ""}">${esc(val)}</b></span>`;
 
-  // 优先看厂商策略：HyperOS / ColorOS / OriginOS / MagicOS 一律走 SELinux 窗口
-  const winVendors = ["xiaomi", "oppo", "vivo", "honor"];
-  let freezeTxt;
-  if (rom.pmBlocked || winVendors.indexOf(rom.vendor) >= 0) freezeTxt = "SELinux 窗口";
-  else if (rom.vendor) freezeTxt = "pm 直连";
-  else freezeTxt = "未知";
-
-  box.innerHTML = [
-    chip("Root", root.root ? (root.name || "已授权") : "未授权", !!root.root),
-    chip("模块安装", root.canInstall ? "可用" : "不可用", !!root.canInstall),
-    chip("模块开关", root.canToggle ? "可用" : "不可用", !!root.canToggle),
-    chip("冻结", freezeTxt, true),
-    chip("分区", rom.blockBy ? "可读" : "未知", !!rom.blockBy)
-  ].join("");
-}
-
-$("btn-recheck").onclick = () => {
-  if (!A.rootReset) { toast("当前版本不支持"); return; }
-  toast("正在重新检测…");
-  A.rootReset();
-  setTimeout(() => { if (A.env) A.env(); if (A.modules) A.modules(); }, 1600);
-};
 
 /* ================= 设备详情 ================= */
-/* 首页改版后 dev-more / dev-grid 已不存在；这里必须判空，
-   否则顶层赋值抛 TypeError，导致本文件后续函数全部未定义 */
-function openDevDetail() {
-  openSub("dev", "设备详情", "厂商 / 屏幕 / 网络 / 系统");
-  if (A.detail) A.detail();
-}
-const _devMore = $("dev-more");
-if (_devMore) _devMore.onclick = openDevDetail;
 
 function kvRows(obj) {
   return Object.keys(obj).filter(k => obj[k] != null && String(obj[k]).length)
