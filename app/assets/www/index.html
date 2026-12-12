@@ -246,21 +246,6 @@
   </section>
 
   <!-- 镜像分区 -->
-  <section class="page" id="p-newdl">
-    <div class="card">
-      <label class="field"><span>下载链接</span><input id="nd-url" placeholder="https://… 直链" autocomplete="off" /></label>
-      <label class="field"><span>文件名（可留空）</span><input id="nd-name" placeholder="留空则从链接推断" autocomplete="off" /></label>
-      <div class="set-row mt"><div class="set-l"><b>线程数</b><span class="lbl" id="nd-threads-label">8</span></div></div>
-      <div class="seg" id="nd-threads">
-        <button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button><button data-v="12">12</button><button data-v="16">16</button>
-      </div>
-      <div class="card-actions">
-        <button class="btn" id="nd-start">开始下载</button>
-      </div>
-      <div class="note">下载交给统一下载任务中心，可在「系统管理 → 下载中心」查看进度、暂停或取消。</div>
-      <div id="nd-result" class="note"></div>
-    </div>
-  </section>
 
   <section class="page" id="p-payload">
     <div class="bar"><h2>ROM 分区提取</h2></div>
@@ -596,7 +581,6 @@
 <script src="js/settings.js"></script>
 <script src="js/theme-maker.js"></script>
 <script src="js/payload.js"></script>
-<script src="js/newdl.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

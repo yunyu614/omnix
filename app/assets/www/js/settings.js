@@ -429,10 +429,13 @@ $("btn-legal").onclick = () => showSheet("侵权与免责说明", LEGAL);
       var name = ($("dl-name") && $("dl-name").value || "").trim() || guess(url);
       if (!A.fetchFile) { toast("原生桥不可用"); return; }
       try {
-        var taskId = A.fetchFile("u" + Date.now(), url, name);
+        var taskId = A.fetchFile("u" + Date.now(), url, name, "manual");
         if (!taskId) { toast("提交失败"); return; }
+        // 用真实 taskId 建 UI 任务，dlt 事件按 id 精确匹配，不会串任务
+        S.dlAct[taskId] = { id: taskId, name: name, url: url, done: 0, total: 0, status: "准备中", state: "waiting" };
         if (A.downloadThreads) A.downloadThreads(TH);
         if (A.cfgSet) A.cfgSet("dlthreads", String(TH));
+        if (typeof renderDl === "function") renderDl();
         $("dl-url-result").innerHTML = '<span class="good">已加入：' + (typeof esc === "function" ? esc(name) : name) + ' · ' + TH + ' 线程</span>';
         toast("已加入下载");
         if ($("dl-url")) $("dl-url").value = "";

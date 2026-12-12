@@ -20,7 +20,6 @@ const TOOLS = [
   { id: "appcat",     icon: "🎁", n: "应用收录",     d: "Shizuku / Termux / MT" },
   { id: "mgr",        icon: "📦", n: "管理器收录",   d: "官方 Root 管理器" },
   { id: "spoof",      icon: "🎭", n: "机型伪装",     d: "改机型 / 品牌 / 指纹" },
-  { id: "newdl",      icon: "🔗", n: "链接下载",     d: "粘贴直链，自选线程" },
   { id: "dl",         icon: "⬇️", n: "下载中心",     d: "进度 / 历史 / 安装" },
   { id: "localzip",   icon: "🧩", n: "本地刷入",     d: "选 zip 刷模块" },
   { id: "lsp",        icon: "🪝", n: "刷入 LSPosed", d: "一键刷入 + Zygisk Next" },
@@ -42,7 +41,6 @@ function renderTools() {
 }
 
 function openTool(id) {
-  if (id === "newdl") { openSub("newdl", "链接下载", "直链 + 线程数"); return; }
   if (id === "payload") { openSub("payload", "ROM 分区提取", "只读提取，不刷写"); return; }
   if (id === "theme-maker") { openSub("theme-maker", "字体主题包制作", "TTF/OTF → MTZ"); return; }
   if (id === "mgr") {

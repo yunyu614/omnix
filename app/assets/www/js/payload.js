@@ -5,8 +5,9 @@
 (function () {
   var P = {
     uri: "", local: "", parts: [], picked: {}, conc: 4, running: false,
-    outDir: ""
+    outDir: "", reqId: ""
   };
+  function newReq() { return "p" + Date.now() + Math.random().toString(36).slice(2, 6); }
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -98,6 +99,7 @@
   window.onPayList = function (d) {
     try {
       var o = JSON.parse(d);
+      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;   // 不是本次请求的结果
       if (!o.ok) {
         renderInfo({ local: P.uri, parts: [] });
         $("pay-result").style.display = "";
@@ -125,12 +127,14 @@
 
   window.onPayProgress = function (d) {
     var p = String(d || "").split("|");
+    if (p[3] && P.reqId && p[3] !== P.reqId) return;
     var pct = parseInt(p[1], 10) || 0;
     $("pay-prog-label").textContent = pct + "%" + (p[2] ? " · " + p[2] : "");
     $("pay-prog-bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
   };
 
   window.onPayDone = function (d) {
+    try { var j = JSON.parse(d); if (j.reqId && P.reqId && j.reqId !== P.reqId) return; } catch (e) { }
     P.running = false;
     $("pay-cancel").style.display = "none";
     $("pay-start").disabled = false;
@@ -150,7 +154,8 @@
       $("pay-result").style.display = "none";
       $("pay-info").style.display = "";
       $("pay-info").innerHTML = '<div class="note">读取远程目录中…（按需分块，不整包下载）</div>';
-      if (window.Android) Android.payloadList(u);
+      P.reqId = newReq();
+      if (window.Android) Android.payloadList(u, P.reqId);
     });
     if (pk) pk.addEventListener("click", function () { if (window.Android) Android.payloadPick(); });
     if (ps) ps.addEventListener("click", function () {
@@ -158,7 +163,8 @@
       $("pay-result").style.display = "none";
       $("pay-info").style.display = "";
       $("pay-info").innerHTML = '<div class="note">解析中…</div>';
-      if (window.Android) Android.payloadList(P.uri);
+      P.reqId = newReq();
+      if (window.Android) Android.payloadList(P.uri, P.reqId);
     });
     if (st) st.addEventListener("click", function () {
       if (!P.local) return;
@@ -170,7 +176,8 @@
       if (!confirm("将提取 " + names.length + " 个分区，约 " + human(total) + "\n\n只读操作，不会修改手机分区。继续？")) return;
       var base = "/storage/emulated/0/Download/ModRepo/payload/" + Date.now();
       P.outDir = base;
-      if (window.Android) Android.payloadExtract(P.local, names.join(","), base, P.conc);
+      P.reqId = newReq();
+      if (window.Android) Android.payloadExtract(P.local, names.join(","), base, P.conc, P.reqId);
     });
     if (cc) cc.addEventListener("click", function () { if (window.Android) Android.payloadCancel(); });
 

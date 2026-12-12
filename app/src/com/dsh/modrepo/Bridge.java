@@ -1005,6 +1005,10 @@ final class Bridge {
 
     /** 解析 payload 或 OTA zip，返回分区表 JSON。 */
     @JavascriptInterface public void payloadList(final String uriStr) {
+        payloadList(uriStr, "");
+    }
+
+    @JavascriptInterface public void payloadList(final String uriStr, final String reqId) {
         try {
             host.emit("pay_list_start", uriStr);
             // http(s) 直链：交给引擎自己按 Range 读远程 OTA，不落整包
@@ -1036,6 +1040,7 @@ final class Bridge {
                         }
                         o.put("partitions", arr);
                         o.put("local", local);
+                        o.put("reqId", reqId == null ? "" : reqId);
                         host.emit("pay_list", o.toString());
                     } catch (Exception e) {
                         host.emit("pay_list", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
@@ -1050,6 +1055,12 @@ final class Bridge {
     /** 提取选中分区（csv 为空表示全量，由 UI 二次确认后传入全部）。 */
     @JavascriptInterface public void payloadExtract(final String localPath, final String csv,
                                                     final String outDir, final int concurrency) {
+        payloadExtract(localPath, csv, outDir, concurrency, "");
+    }
+
+    @JavascriptInterface public void payloadExtract(final String localPath, final String csv,
+                                                    final String outDir, final int concurrency,
+                                                    final String reqId) {
         payCancel = false;
         final java.io.File out = new java.io.File(outDir);
         final java.util.List<String> parts = new java.util.ArrayList<String>();
@@ -1063,7 +1074,7 @@ final class Bridge {
         pe().extract(localPath, parts, out, concurrency,
                 new com.dsh.modrepo.payload.PayloadEngine.ProgressCb() {
                     public void onProgress(String phase, int percent, String partition, String line) {
-                        host.emit("pay_progress", phase + "|" + percent + "|" + partition);
+                        host.emit("pay_progress", phase + "|" + percent + "|" + partition + "|" + reqId);
                     }
                 },
                 new com.dsh.modrepo.payload.PayloadEngine.ExtractCb() {
@@ -1074,6 +1085,7 @@ final class Bridge {
                             o.put("error", err == null ? "" : err);
                             o.put("dir", dir == null ? "" : dir);
                             o.put("files", listFiles(dir));
+                            o.put("reqId", reqId == null ? "" : reqId);
                             host.emit("pay_done", o.toString());
                         } catch (Exception e) {
                             host.emit("pay_done", "{\"ok\":false,\"error\":\"" + e.getMessage() + "\"}");
