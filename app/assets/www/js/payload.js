@@ -82,6 +82,39 @@
     box.innerHTML = h;
   }
 
+  window.onProbeDone = function (d) {
+    try {
+      var o = JSON.parse(d);
+      if (o.reqId && P.reqId && o.reqId !== P.reqId) return;
+      var box = $("pay-probe-box");
+      if (!box) return;
+      box.style.display = "";
+      if (!o.ok && o.error) {
+        box.innerHTML = '<span class="bad">' + esc(o.error) + '</span>';
+        return;
+      }
+      var rows = [];
+      rows.push('<b>' + esc(o.hint || o.type || "未知") + '</b>');
+      if (o.fileName) rows.push('文件名：' + esc(o.fileName));
+      if (o.length > 0) rows.push('大小：' + human(o.length));
+      rows.push('Range：' + (o.range ? "支持（可多线程 / 续传）" : "不支持（只能单线程）"));
+      if (o.contentType) rows.push('类型：' + esc(o.contentType));
+      if (o.finalUrl && o.finalUrl !== o.url) rows.push('重定向到：' + esc(o.finalUrl));
+      box.innerHTML = rows.join('<br>');
+
+      var parseBtn = $("pay-parse-url");
+      var extractable = o.type === "rom_ota_zip" || o.type === "payload_bin";
+      if (parseBtn) parseBtn.style.display = extractable ? "" : "none";
+      if (!extractable) {
+        if (o.type === "web_page") {
+          box.innerHTML += '<br><span class="warn">这是网页，需要找到真实的文件直链</span>';
+        } else if (o.type === "fastboot_rom" || o.type === "factory_image") {
+          box.innerHTML += '<br><span class="lbl">Fastboot / Factory 包：先下载到本地，再走镜像提取（本轮尚未实现解包）</span>';
+        }
+      }
+    } catch (e) { }
+  };
+
   // ---- 事件 ----
 
   window.onOtaPicked = function (d) {
@@ -145,6 +178,16 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     var pk = $("pay-pick"), ps = $("pay-parse"), st = $("pay-start"), cc = $("pay-cancel");
+    var pb = $("pay-probe");
+    if (pb) pb.addEventListener("click", function () {
+      var u = ($("pay-url") && $("pay-url").value || "").trim();
+      if (!/^https?:\/\//i.test(u)) { alert("先填 http(s) 直链"); return; }
+      P.reqId = newReq();
+      $("pay-probe-box").style.display = "";
+      $("pay-probe-box").innerHTML = '<span class="lbl">探测中…</span>';
+      if (window.Android) Android.probeUrl(u, P.reqId);
+    });
+
     var pu = $("pay-parse-url");
     if (pu) pu.addEventListener("click", function () {
       var u = ($("pay-url") && $("pay-url").value || "").trim();

@@ -40,7 +40,15 @@ else
   fail "类型矩阵（见 build-logs/artifact-matrix.log）"
 fi
 
-echo "[6] APK 结构"
+echo "[6] 链接探测类型矩阵"
+if javac -source 8 -target 8 -nowarn -d build/test -cp build/classes test/ProbeMatrix.java 2>/dev/null \
+   && java -cp build/classes:build/test ProbeMatrix > build-logs/probe-matrix.log 2>&1; then
+  pass "探测分类 10 项"
+else
+  fail "探测分类（见 build-logs/probe-matrix.log）"
+fi
+
+echo "[7] APK 结构"
 if [ -f "$APK" ]; then
   apksigner verify "$APK" >/dev/null 2>&1 && pass "签名校验" || fail "签名校验"
   unzip -t "$APK" >/dev/null 2>&1 && pass "ZIP 完整性" || fail "ZIP 完整性"

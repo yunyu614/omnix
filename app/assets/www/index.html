@@ -251,11 +251,13 @@
     <div class="bar"><h2>ROM 分区提取</h2></div>
     <div class="note">只读提取，不会修改或刷写手机当前分区。</div>
     <div class="card" id="pay-src-card">
-      <div class="set-row"><b>在线链接</b><span class="lbl">远程 OTA ZIP，按需读取，不整包下载</span></div>
-      <label class="field"><input id="pay-url" placeholder="https://… OTA ZIP 或 payload.bin 直链" autocomplete="off" /></label>
+      <div class="set-row"><b>在线链接</b><span class="lbl">粘贴官方固件 / OTA / payload 直链</span></div>
+      <label class="field"><input id="pay-url" placeholder="https://… OTA ZIP、payload.bin、tgz 或 img" autocomplete="off" /></label>
       <div class="card-actions">
-        <button class="btn sm" id="pay-parse-url">解析链接</button>
+        <button class="btn sm" id="pay-probe">探测链接</button>
+        <button class="btn sm ghost" id="pay-parse-url" style="display:none">解析分区</button>
       </div>
+      <div id="pay-probe-box" class="note" style="display:none"></div>
       <div class="set-row mt">
         <div class="set-l"><b>本地文件</b><span class="lbl" id="pay-src-label">未选择</span></div>
         <button class="btn sm ghost" id="pay-pick">选择文件</button>

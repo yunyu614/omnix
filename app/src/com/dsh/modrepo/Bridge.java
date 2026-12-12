@@ -1171,4 +1171,37 @@ final class Bridge {
             f.delete();
         }
     }
+
+    // ---- 链接探测（不下载内容）----
+
+    private final java.util.concurrent.ExecutorService probePool =
+            java.util.concurrent.Executors.newFixedThreadPool(2);
+
+    /** 探测 URL：类型、大小、Range 支持、重定向后的真实地址。异步，走事件 probe_done。 */
+    @JavascriptInterface public void probeUrl(final String url, final String reqId) {
+        probePool.execute(new Runnable() {
+            public void run() {
+                com.dsh.modrepo.download.FirmwareProbe p =
+                        com.dsh.modrepo.download.FirmwareProbe.probe(url);
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("reqId", reqId == null ? "" : reqId);
+                    o.put("url", url);
+                    o.put("finalUrl", p.finalUrl);
+                    o.put("status", p.status);
+                    o.put("contentType", p.contentType);
+                    o.put("length", p.length);
+                    o.put("fileName", p.fileName);
+                    o.put("range", p.rangeSupported);
+                    o.put("type", p.type);
+                    o.put("hint", p.hint);
+                    o.put("error", p.error == null ? "" : p.error);
+                    o.put("ok", p.error == null || p.error.isEmpty());
+                    host.emit("probe_done", o.toString());
+                } catch (Throwable e) {
+                    host.emit("probe_done", "{\"ok\":false,\"error\":\"组装结果失败\",\"reqId\":\"" + (reqId == null ? "" : reqId) + "\"}");
+                }
+            }
+        });
+    }
 }
