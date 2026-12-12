@@ -597,6 +597,29 @@ $("sp-restore").onclick = () => {
 
 /* ================= 下载中心 ================= */
 
+/* 启动 / 回到下载页时，从原生侧同步任务（App 被杀后恢复的暂存任务） */
+function syncDownloadTasks() {
+  if (!A.downloadList) return;
+  let list = [];
+  try { list = JSON.parse(A.downloadList() || "[]"); } catch (e) { return; }
+  if (!Array.isArray(list)) return;
+  let changed = false;
+  for (const t of list) {
+    if (!t || !t.id) continue;
+    const unfinished = t.state && t.state !== "done" && t.state !== "failed" && t.state !== "canceled";
+    if (unfinished) {
+      S.dlAct[t.id] = {
+        id: t.id, name: t.name || "", url: t.url || "",
+        done: Number(t.done) || 0, total: Number(t.total) || 0,
+        state: t.state || "paused", speed: 0, threads: Number(t.threads) || 0,
+        status: t.state === "paused" ? "已暂停" : "下载中"
+      };
+      changed = true;
+    }
+  }
+  if (changed) renderDl();
+}
+
 function renderDl() {
   const act = Object.keys(S.dlAct).map(k => S.dlAct[k]);
   const badge = $("dl-badge"), pill = $("dl-pill");

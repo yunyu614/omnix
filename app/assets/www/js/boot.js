@@ -20,6 +20,8 @@ window.onerror = function (m, s, l) {
 
   refreshLocal();
   renderDl();
+  // 上次未完成的任务（App 被杀 / 重启）从原生侧拉回来，标成已暂停
+  if (typeof syncDownloadTasks === "function") syncDownloadTasks();
   updateDepth();
 
   // 首页环境快照（原生异步推 env 事件）
