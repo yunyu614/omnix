@@ -77,6 +77,13 @@ else
   fail "按钮审计（见 build-logs/audit-buttons.log）"
 fi
 
+echo "[7d] Bridge 接口审计"
+if node test/audit-bridge.js > build-logs/audit-bridge.log 2>&1; then
+  pass "前端 70 个调用都有原生实现"
+else
+  fail "Bridge 审计（见 build-logs/audit-bridge.log）"
+fi
+
 echo "[8] APK 结构"
 if [ -f "$APK" ]; then
   apksigner verify "$APK" >/dev/null 2>&1 && pass "签名校验" || fail "签名校验"

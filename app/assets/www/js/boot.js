@@ -38,6 +38,23 @@ window.onerror = function (m, s, l) {
   // 等原生桥就绪后做一次事件契约自检
   setTimeout(contractCheck, 1200);
 
+  // 白屏兜底：首页数据 4 秒没进来就明确报错，而不是一直空白
+  setTimeout(function () {
+    try {
+      var el = document.getElementById("d-model");
+      var sub = document.getElementById("home-sub");
+      var empty = (!el || el.textContent === "—" || el.textContent === "");
+      if (!empty) return;
+      var warn = document.getElementById("home-warn");
+      if (warn) {
+        warn.style.display = "";
+        warn.innerHTML = "首页数据没有加载出来。可能是原生桥未就绪或脚本异常，"
+          + "点「状态摘要 → 刷新」重试；仍不行请导出诊断报告。";
+      }
+      if (sub) sub.textContent = "数据未加载";
+    } catch (e) { }
+  }, 4000);
+
   // 首次进入的免责提示
   if (A.cfgGet && A.cfgGet("agreed", "") !== "1") {
     $("welcome").classList.remove("hidden");

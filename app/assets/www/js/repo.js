@@ -210,9 +210,10 @@ function renderViewFilter() {
     installed: all.filter(isInstalled).length,
     blocked: all.filter(isBlocked).length
   };
-  const labels = { all: "全部", fav: "收藏", installed: "已安装", blocked: "已屏蔽" };
+  // 交接单 2：模块页二级切换 = 发现 / 已安装 / 收藏（已屏蔽放最后作为筛选）
+  const labels = { all: "发现", installed: "已安装", fav: "收藏", blocked: "已屏蔽" };
   if (!counts[S.view] && S.view !== "all") S.view = "all";
-  box.innerHTML = ["all", "fav", "installed", "blocked"].map(v =>
+  box.innerHTML = ["all", "installed", "fav", "blocked"].map(v =>
     `<button class="chip ${S.view === v ? "on" : ""}" data-view="${v}">`
     + labels[v] + (counts[v] ? `<em>${counts[v]}</em>` : "") + `</button>`).join("");
   box.querySelectorAll(".chip").forEach(b => {
