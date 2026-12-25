@@ -8,7 +8,7 @@
 
 **发现模块、管理 Root 环境、处理常用系统任务。把分散的玩机流程，整理成一个清晰的工作空间。**
 
-[![Version](https://img.shields.io/badge/version-2.4.9-2563eb)](https://github.com/yunyu614/omnix/releases)
+[![Version](https://img.shields.io/badge/version-2.4.8-2563eb)](https://github.com/yunyu614/omnix/releases)
 [![Android](https://img.shields.io/badge/Android-API%2021%2B-3ddc84)](#系统要求)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -178,3 +178,5 @@ Omnix 主项目采用 [MIT License](LICENSE)。第三方组件及内置资源的
 ## 免责声明
 
 Omnix 是面向高级 Android 用户的辅助工具，不保证适用于所有设备、ROM 或 Root 管理器。模块内容由其原作者维护。因第三方模块、设备环境、系统限制或用户操作导致的任何问题，请依据相应项目和设备的官方说明处理。
+
+> 注：`main` 分支正在开发 2.5.0，尚未发布；当前最新正式版为 v2.4.8，请以 Releases 为准。
