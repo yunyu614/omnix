@@ -10,6 +10,8 @@ keystore/*.jks
 .gh-user
 # 日志与临时
 *.log
-xa*
+# 本机临时文件（原 xa* 过宽，已收窄）
+xa*.tmp
+xa*.log
 __pycache__/
 *.pyc
