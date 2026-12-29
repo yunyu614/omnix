@@ -71,6 +71,7 @@ private val allTools = listOf(
     // 刷机与分区
     ToolEntry("刷机与分区", "分区、字库与 Payload", "在线 URL / 本地 Payload 提取、Magic 头校验刷写、EFS 备份", "Root", Icons.Outlined.Security, Color(0xFF059669), "tool/partitions"),
     ToolEntry("刷机与分区", "高级重启与保 Root 指南", "Recovery / Bootloader / Fastbootd / 安全模式 + 3 步防砖", "Root", Icons.Outlined.PowerSettingsNew, Color(0xFFDC2626), "tool/reboot"),
+    ToolEntry("刷机与分区", "开机脚本管理", "管理 post-fs-data.d / service.d 自启脚本、权限开关与试运行", "Root", Icons.Outlined.Tune, Color(0xFF0D9488), "tool/bootscripts"),
     // 系统与网络
     ToolEntry("系统与网络", "Systemless Hosts", "跨后端挂载模块、规则订阅、黑白名单与即时暂停", "Root", Icons.Outlined.Dns, Color(0xFF16A34A), "tool/hosts"),
     ToolEntry("系统与网络", "机型伪装 (Spoof)", "场景预设库、原值备份回读校验、PIF 冲突检测与持久化", "Root", Icons.Outlined.Smartphone, Color(0xFF7C3AED), "tool/spoof"),

@@ -41,9 +41,38 @@ data class RepoModule(
     val description: String,
     val sourceId: String,
     val sourceName: String,
+    val iconUrl: String = "",
+    val detailUrl: String = "",
     val homepageUrl: String = "",
     val downloadUrl: String = "",
+    val stars: Int = 0,
+    val updatedAt: String = "",
+    val tags: List<String> = emptyList(),
     val isXposed: Boolean = false
+)
+
+data class RepoReleaseAsset(
+    val version: String,
+    val title: String,
+    val publishedAt: String,
+    val changelog: String,
+    val downloadUrl: String,
+    val fileName: String
+)
+
+data class RepoModuleDetail(
+    val module: RepoModule,
+    val readme: String = "",
+    val releases: List<RepoReleaseAsset> = emptyList(),
+    val resolvedDownloadUrl: String = "",
+    val resolvedHomepageUrl: String = ""
+)
+
+data class RepoFetchSummary(
+    val modules: List<RepoModule>,
+    val perSourceCounts: Map<String, Int>,
+    val failedSources: List<String>,
+    val fromCache: Boolean = false
 )
 
 @Serializable
@@ -98,20 +127,34 @@ object ModuleRepoEngine {
 
     private const val PREF = "omnix_repos_v3"
     private const val KEY_CUSTOM = "custom_sources"
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private const val KEY_DISABLED = "disabled_source_ids"
+    private const val CACHE_FILE = "omnix_repo_cache_v3.json"
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
 
     val defaultSources = listOf(
-        RepoSource("ksu", "KernelSU 官方", "https://modules.kernelsu.org/en/", builtIn = true),
-        RepoSource("alt", "Magisk Alt Repo", "https://raw.githubusercontent.com/Magisk-Modules-Alt-Repo/json/main/modules.json", builtIn = true),
-        RepoSource("lsp", "LSPosed 模块库", "https://modules.lsposed.org/modules.json", builtIn = true)
+        RepoSource("ksu", "KernelSU 官方", "https://modules.kernelsu.org/api/v1/modules.json", builtIn = true),
+        RepoSource("lsp", "LSPosed 官方", "https://modules.lsposed.org/modules.json", builtIn = true),
+        RepoSource("ksun", "KernelSU-Next", "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next-Modules-Repo/main/modules.json", builtIn = true),
+        RepoSource("alt", "Magisk Alt Repo", "https://raw.githubusercontent.com/Magisk-Modules-Alt-Repo/json/main/modules.json", builtIn = true)
     )
 
     fun getAllSources(context: Context): List<RepoSource> {
-        val raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_CUSTOM, null)
+        val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val disabled = prefs.getStringSet(KEY_DISABLED, emptySet()).orEmpty()
+        val raw = prefs.getString(KEY_CUSTOM, null)
         val custom = runCatching {
             if (raw.isNullOrBlank()) emptyList() else json.decodeFromString<List<RepoSource>>(raw)
         }.getOrDefault(emptyList())
-        return defaultSources + custom
+        return (defaultSources + custom).map { src ->
+            src.copy(enabled = src.id !in disabled)
+        }
+    }
+
+    fun setSourceEnabled(context: Context, sourceId: String, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val disabled = prefs.getStringSet(KEY_DISABLED, emptySet()).orEmpty().toMutableSet()
+        if (enabled) disabled.remove(sourceId) else disabled.add(sourceId)
+        prefs.edit().putStringSet(KEY_DISABLED, disabled).apply()
     }
 
     fun addCustomSource(context: Context, name: String, url: String): OpResult<RepoSource> {
@@ -138,47 +181,283 @@ object ModuleRepoEngine {
             .edit().putString(KEY_CUSTOM, json.encodeToString(custom)).apply()
     }
 
-    suspend fun fetchModules(context: Context): OpResult<List<RepoModule>> = withContext(Dispatchers.IO) {
-        val sources = getAllSources(context).filter { it.enabled }
-        val all = LinkedHashMap<String, RepoModule>()
-        var errors = 0
-
-        for (src in sources) {
-            runCatching {
-                val body = httpGet(src.url)
-                val parsed = parseRepoBody(src, body)
-                for (m in parsed) {
-                    val key = m.id.lowercase()
-                    if (!all.containsKey(key)) all[key] = m
-                }
-            }.onFailure { errors++ }
-        }
-
-        if (all.isEmpty() && errors > 0) {
-            return@withContext OpResult.error(ErrorCode.IO_ERROR, "拉取仓库失败，请检查网络或代理设置")
-        }
-        OpResult.success(all.values.toList(), "已加载 ${all.size} 个模块")
+    fun loadCachedModules(context: Context): List<RepoModule> {
+        val file = File(context.cacheDir, CACHE_FILE)
+        if (!file.exists()) return emptyList()
+        return runCatching {
+            json.decodeFromString<List<RepoModule>>(file.readText())
+        }.getOrDefault(emptyList())
     }
 
-    suspend fun downloadModuleZip(
+    private fun saveCachedModules(context: Context, modules: List<RepoModule>) {
+        runCatching {
+            File(context.cacheDir, CACHE_FILE).writeText(json.encodeToString(modules))
+        }
+    }
+
+    suspend fun fetchModules(context: Context): OpResult<RepoFetchSummary> = withContext(Dispatchers.IO) {
+        val sources = getAllSources(context).filter { it.enabled }
+        val all = LinkedHashMap<String, RepoModule>()
+        val perSource = LinkedHashMap<String, Int>()
+        val failed = mutableListOf<String>()
+
+        for (src in sources) {
+            val fetched = runCatching {
+                val body = httpGet(src.url)
+                parseRepoBody(src, body)
+            }.recoverCatching {
+                if (src.id == "lsp") {
+                    // Fallback when modules.lsposed.org WAF blocks an IP/region
+                    val fallbackBody = httpGet("https://api.github.com/orgs/Xposed-Modules-Repo/repos?per_page=100&sort=updated")
+                    parseGitHubOrgFallback(src, fallbackBody)
+                } else {
+                    throw it
+                }
+            }
+
+            if (fetched.isSuccess) {
+                val list = fetched.getOrDefault(emptyList())
+                perSource[src.name] = list.size
+                for (m in list) {
+                    val key = "${m.sourceId}:${m.id.lowercase()}"
+                    if (!all.containsKey(key)) all[key] = m
+                }
+            } else {
+                failed += src.name
+            }
+        }
+
+        val resultList = all.values.toList()
+        if (resultList.isNotEmpty()) {
+            saveCachedModules(context, resultList)
+            val statusMsg = buildString {
+                append("已同步 ${resultList.size} 个模块")
+                if (failed.isNotEmpty()) append("（${failed.joinToString("、")} 拉取失败）")
+            }
+            return@withContext OpResult.success(
+                RepoFetchSummary(resultList, perSource, failed, fromCache = false),
+                statusMsg
+            )
+        }
+
+        val cached = loadCachedModules(context)
+        if (cached.isNotEmpty()) {
+            return@withContext OpResult.success(
+                RepoFetchSummary(cached, emptyMap(), failed, fromCache = true),
+                "网络拉取失败，已加载本地缓存（${cached.size} 个模块）"
+            )
+        }
+        OpResult.error(ErrorCode.IO_ERROR, "拉取仓库失败（${failed.joinToString("、")}），请检查网络或代理设置")
+    }
+
+    /**
+     * Fetches full details, release list, direct download asset URL (.zip or .apk), and README for any repo module.
+     */
+    suspend fun fetchModuleDetail(module: RepoModule): OpResult<RepoModuleDetail> = withContext(Dispatchers.IO) {
+        runCatching {
+            when (module.sourceId) {
+                "ksu" -> fetchKsuDetail(module)
+                "lsp" -> fetchLspDetail(module)
+                "ksun" -> fetchGitHubReleaseDetail(module, preferApk = false)
+                "alt" -> fetchAltDetail(module)
+                else -> {
+                    if (module.downloadUrl.isNotBlank()) {
+                        RepoModuleDetail(
+                            module = module,
+                            resolvedDownloadUrl = module.downloadUrl,
+                            resolvedHomepageUrl = module.homepageUrl
+                        )
+                    } else if (module.homepageUrl.contains("github.com/")) {
+                        fetchGitHubReleaseDetail(module, preferApk = module.isXposed)
+                    } else {
+                        RepoModuleDetail(module = module, resolvedHomepageUrl = module.homepageUrl)
+                    }
+                }
+            }
+        }.fold(
+            onSuccess = { OpResult.success(it, "详情加载完成") },
+            onFailure = {
+                OpResult.success(
+                    RepoModuleDetail(
+                        module = module,
+                        resolvedDownloadUrl = module.downloadUrl,
+                        resolvedHomepageUrl = module.homepageUrl
+                    ),
+                    "部分详情加载失败：${it.message}"
+                )
+            }
+        )
+    }
+
+    private fun fetchKsuDetail(module: RepoModule): RepoModuleDetail {
+        val url = module.detailUrl.ifBlank { "https://modules.kernelsu.org/api/v1/modules/${module.id}.json" }
+        val root = json.parseToJsonElement(httpGet(url)).jsonObject
+        val sourceUrl = root["source"]?.jsonObject?.get("url")?.jsonPrimitive?.content
+            ?: root["homepage"]?.jsonPrimitive?.content
+            ?: module.homepageUrl
+
+        val releases = root["releases"]?.jsonArray?.mapNotNull { el ->
+            val r = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val zipObj = r["zip"]?.jsonObject
+            val dl = zipObj?.get("url")?.jsonPrimitive?.content.orEmpty()
+            if (dl.isBlank()) return@mapNotNull null
+            RepoReleaseAsset(
+                version = r["version"]?.jsonPrimitive?.content ?: r["tag"]?.jsonPrimitive?.content.orEmpty(),
+                title = r["name"]?.jsonPrimitive?.content.orEmpty(),
+                publishedAt = r["publishedAt"]?.jsonPrimitive?.content.orEmpty().take(10),
+                changelog = stripHtml(r["changelogHtml"]?.jsonPrimitive?.content.orEmpty()),
+                downloadUrl = dl,
+                fileName = zipObj?.get("name")?.jsonPrimitive?.content.orEmpty()
+            )
+        }.orEmpty()
+
+        val readmePath = root["readme"]?.jsonPrimitive?.content.orEmpty()
+        val readmeText = if (readmePath.isNotBlank()) {
+            val full = if (readmePath.startsWith("http")) readmePath else "https://modules.kernelsu.org/${readmePath.trimStart('/')}"
+            runCatching { stripHtml(httpGet(full)).take(3500) }.getOrDefault("")
+        } else ""
+
+        return RepoModuleDetail(
+            module = module,
+            readme = readmeText,
+            releases = releases,
+            resolvedDownloadUrl = releases.firstOrNull()?.downloadUrl ?: module.downloadUrl,
+            resolvedHomepageUrl = sourceUrl
+        )
+    }
+
+    private fun fetchLspDetail(module: RepoModule): RepoModuleDetail {
+        val detailUrl = module.detailUrl.ifBlank {
+            "https://modules.lsposed.org/module/${java.net.URLEncoder.encode(module.id, "UTF-8")}.json"
+        }
+        val fromSite = runCatching {
+            val obj = json.parseToJsonElement(httpGet(detailUrl)).jsonObject
+            val releases = obj["releases"]?.jsonArray?.mapNotNull { el ->
+                val r = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+                val assets = r["releaseAssets"]?.jsonArray.orEmpty()
+                val apkAsset = assets.firstOrNull { a ->
+                    a.jsonObject["name"]?.jsonPrimitive?.content.orEmpty().endsWith(".apk", true)
+                }?.jsonObject ?: assets.firstOrNull()?.jsonObject
+                val dl = apkAsset?.get("downloadUrl")?.jsonPrimitive?.content.orEmpty()
+                if (dl.isBlank()) return@mapNotNull null
+                RepoReleaseAsset(
+                    version = r["name"]?.jsonPrimitive?.content.orEmpty(),
+                    title = r["name"]?.jsonPrimitive?.content.orEmpty(),
+                    publishedAt = r["publishedAt"]?.jsonPrimitive?.content.orEmpty().take(10),
+                    changelog = stripHtml(r["descriptionHTML"]?.jsonPrimitive?.content.orEmpty()),
+                    downloadUrl = dl,
+                    fileName = apkAsset?.get("name")?.jsonPrimitive?.content.orEmpty()
+                )
+            }.orEmpty()
+            val readme = stripHtml(obj["readmeHTML"]?.jsonPrimitive?.content ?: obj["readme"]?.jsonPrimitive?.content.orEmpty()).take(3500)
+            val hp = obj["homepageUrl"]?.jsonPrimitive?.content.orEmpty()
+                .ifBlank { obj["url"]?.jsonPrimitive?.content.orEmpty() }
+                .ifBlank { module.homepageUrl }
+            RepoModuleDetail(
+                module = module,
+                readme = readme,
+                releases = releases,
+                resolvedDownloadUrl = releases.firstOrNull()?.downloadUrl ?: module.downloadUrl,
+                resolvedHomepageUrl = hp
+            )
+        }.getOrNull()
+
+        if (fromSite != null && fromSite.resolvedDownloadUrl.isNotBlank()) return fromSite
+        return fetchGitHubReleaseDetail(module, preferApk = true)
+    }
+
+    private fun fetchAltDetail(module: RepoModule): RepoModuleDetail {
+        val readme = if (module.detailUrl.isNotBlank()) {
+            runCatching { httpGet(module.detailUrl).take(3500) }.getOrDefault("")
+        } else ""
+        return RepoModuleDetail(
+            module = module,
+            readme = readme,
+            resolvedDownloadUrl = module.downloadUrl,
+            resolvedHomepageUrl = module.homepageUrl
+        )
+    }
+
+    private fun fetchGitHubReleaseDetail(module: RepoModule, preferApk: Boolean): RepoModuleDetail {
+        val ghSlug = extractGitHubSlug(module.homepageUrl)
+            ?: if (module.sourceId == "lsp") "Xposed-Modules-Repo/${module.id}" else null
+        if (ghSlug.isNullOrBlank()) {
+            return RepoModuleDetail(
+                module = module,
+                resolvedDownloadUrl = module.downloadUrl,
+                resolvedHomepageUrl = module.homepageUrl
+            )
+        }
+        val relJson = runCatching {
+            json.parseToJsonElement(httpGet("https://api.github.com/repos/$ghSlug/releases?per_page=5")).jsonArray
+        }.getOrDefault(emptyList())
+
+        val ext = if (preferApk) ".apk" else ".zip"
+        val releases = relJson.mapNotNull { el ->
+            val r = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val assets = r["assets"]?.jsonArray.orEmpty()
+            val picked = assets.firstOrNull { a ->
+                a.jsonObject["name"]?.jsonPrimitive?.content.orEmpty().endsWith(ext, true)
+            }?.jsonObject ?: assets.firstOrNull()?.jsonObject
+            val dl = picked?.get("browser_download_url")?.jsonPrimitive?.content.orEmpty()
+            if (dl.isBlank()) return@mapNotNull null
+            RepoReleaseAsset(
+                version = r["tag_name"]?.jsonPrimitive?.content.orEmpty(),
+                title = r["name"]?.jsonPrimitive?.content.orEmpty(),
+                publishedAt = r["published_at"]?.jsonPrimitive?.content.orEmpty().take(10),
+                changelog = r["body"]?.jsonPrimitive?.content.orEmpty().take(1200),
+                downloadUrl = dl,
+                fileName = picked?.get("name")?.jsonPrimitive?.content.orEmpty()
+            )
+        }
+        return RepoModuleDetail(
+            module = module,
+            readme = releases.firstOrNull()?.changelog.orEmpty(),
+            releases = releases,
+            resolvedDownloadUrl = releases.firstOrNull()?.downloadUrl ?: module.downloadUrl,
+            resolvedHomepageUrl = module.homepageUrl.ifBlank { "https://github.com/$ghSlug" }
+        )
+    }
+
+    suspend fun downloadModuleAsset(
         context: Context,
         module: RepoModule,
+        overrideUrl: String = "",
         onProgress: (Int) -> Unit = {}
     ): OpResult<File> = withContext(Dispatchers.IO) {
-        val url = module.downloadUrl.ifBlank { module.homepageUrl }
-        if (url.isBlank()) return@withContext OpResult.error(ErrorCode.INVALID, "该模块没有可用的直链下载地址")
+        var url = overrideUrl.ifBlank { module.downloadUrl }
+        if (url.isBlank() || (!url.endsWith(".zip", true) && !url.endsWith(".apk", true) && url.contains("github.com/") && !url.contains("/releases/download/") && !url.contains("/archive/"))) {
+            // Resolve real release asset first
+            val detail = fetchModuleDetail(module).data
+            if (!detail?.resolvedDownloadUrl.isNullOrBlank()) {
+                url = detail.resolvedDownloadUrl
+            }
+        }
+        if (url.isBlank()) {
+            return@withContext OpResult.error(ErrorCode.INVALID, "未找到可用的直链安装包，请点击「主页」前往 GitHub 手动下载")
+        }
         val dir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
             "Omnix/Modules"
         ).apply { mkdirs() }
         val safeId = module.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val target = File(dir, "${safeId}_${module.version.ifBlank { "latest" }}.zip")
+        val ext = if (module.isXposed || url.substringBefore('?').endsWith(".apk", true)) "apk" else "zip"
+        val ver = module.version.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "latest" }
+        val target = File(dir, "${safeId}_${ver}.$ext")
         return@withContext runCatching {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Omnix/3.0")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                return@withContext OpResult.error(ErrorCode.IO_ERROR, "下载失败：HTTP $code")
+            }
+            val ct = conn.contentType.orEmpty().lowercase()
+            if (ct.contains("text/html")) {
+                return@withContext OpResult.error(ErrorCode.INVALID, "目标链接返回的是网页而非安装包，请点击「主页」查看")
             }
             val total = conn.contentLengthLong
             conn.inputStream.use { input ->
@@ -201,45 +480,237 @@ object ModuleRepoEngine {
         }
     }
 
-    private fun parseRepoBody(source: RepoSource, body: String): List<RepoModule> {
+    /** Backwards-compatible alias */
+    suspend fun downloadModuleZip(
+        context: Context,
+        module: RepoModule,
+        onProgress: (Int) -> Unit = {}
+    ): OpResult<File> = downloadModuleAsset(context, module, "", onProgress)
+
+    internal fun parseRepoBody(source: RepoSource, body: String): List<RepoModule> {
         val trimmed = body.trim()
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-            val root = json.parseToJsonElement(trimmed)
-            val arr = when {
-                root is kotlinx.serialization.json.JsonArray -> root
-                root is kotlinx.serialization.json.JsonObject && root["modules"] != null -> root["modules"]!!.jsonArray
-                else -> return emptyList()
-            }
-            return arr.mapNotNull { el ->
-                val obj = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
-                val id = obj["id"]?.jsonPrimitive?.content
-                    ?: obj["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                val name = obj["name"]?.jsonPrimitive?.content
-                    ?: obj["description"]?.jsonPrimitive?.content ?: id
-                val version = obj["version"]?.jsonPrimitive?.content
-                    ?: obj["latestRelease"]?.jsonPrimitive?.content ?: ""
-                val author = obj["author"]?.jsonPrimitive?.content
-                    ?: obj["collaborators"]?.toString()?.take(32) ?: source.name
-                val desc = obj["description"]?.jsonPrimitive?.content ?: ""
-                val zipUrl = obj["zipUrl"]?.jsonPrimitive?.content
-                    ?: obj["downloadUrl"]?.jsonPrimitive?.content
-                    ?: obj["url"]?.jsonPrimitive?.content ?: ""
-                RepoModule(
-                    id = id,
-                    name = name,
-                    version = version,
-                    author = author,
-                    description = desc,
-                    sourceId = source.id,
-                    sourceName = source.name,
-                    homepageUrl = obj["homepageUrl"]?.jsonPrimitive?.content
-                        ?: obj["url"]?.jsonPrimitive?.content ?: "",
-                    downloadUrl = zipUrl,
-                    isXposed = source.id == "lsp"
-                )
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return emptyList()
+        val root = json.parseToJsonElement(trimmed)
+        val arr = when {
+            root is kotlinx.serialization.json.JsonArray -> root
+            root is kotlinx.serialization.json.JsonObject && root["modules"] != null -> root["modules"]!!.jsonArray
+            else -> return emptyList()
+        }
+
+        return arr.mapNotNull { el ->
+            val obj = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            when (source.id) {
+                "ksu" -> parseKsuV1Entry(source, obj)
+                "lsp" -> parseLspEntry(source, obj)
+                "ksun" -> parseKsunEntry(source, obj)
+                "alt" -> parseAltEntry(source, obj)
+                else -> parseGenericEntry(source, obj)
             }
         }
-        return emptyList()
+    }
+
+    private fun parseKsuV1Entry(source: RepoSource, obj: kotlinx.serialization.json.JsonObject): RepoModule? {
+        val id = obj["id"]?.jsonPrimitive?.content ?: return null
+        val name = obj["name"]?.jsonPrimitive?.content?.ifBlank { id } ?: id
+        val summary = obj["summary"]?.jsonPrimitive?.content ?: obj["description"]?.jsonPrimitive?.content ?: ""
+        val firstAuthor = obj["authors"]?.jsonArray?.firstOrNull()?.jsonObject
+        val author = firstAuthor?.get("name")?.jsonPrimitive?.content ?: source.name
+        val rawIcon = obj["icon"]?.jsonPrimitive?.content.orEmpty()
+        val iconUrl = when {
+            rawIcon.startsWith("http") -> rawIcon
+            rawIcon.isNotBlank() -> "https://modules.kernelsu.org/${rawIcon.trimStart('/')}"
+            else -> ""
+        }
+        val stable = obj["stable"]?.jsonObject
+        val version = stable?.get("version")?.jsonPrimitive?.content ?: obj["version"]?.jsonPrimitive?.content ?: ""
+        val stars = obj["stars"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+        val starsRepo = obj["starsRepository"]?.jsonPrimitive?.content.orEmpty()
+        val rawDetail = obj["detail"]?.jsonPrimitive?.content.orEmpty()
+        val detailUrl = when {
+            rawDetail.startsWith("http") -> rawDetail
+            rawDetail.isNotBlank() -> "https://modules.kernelsu.org/${rawDetail.trimStart('/')}"
+            else -> "https://modules.kernelsu.org/api/v1/modules/$id.json"
+        }
+        val tags = obj["tags"]?.jsonArray?.mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
+        val updated = obj["updatedAt"]?.jsonPrimitive?.content.orEmpty().take(10)
+        return RepoModule(
+            id = id,
+            name = name,
+            version = version,
+            author = author,
+            description = summary,
+            sourceId = source.id,
+            sourceName = source.name,
+            iconUrl = iconUrl,
+            detailUrl = detailUrl,
+            homepageUrl = if (starsRepo.contains('/')) "https://github.com/$starsRepo" else "https://modules.kernelsu.org/module/$id",
+            downloadUrl = "",
+            stars = stars,
+            updatedAt = updated,
+            tags = tags,
+            isXposed = false
+        )
+    }
+
+    private fun parseLspEntry(source: RepoSource, obj: kotlinx.serialization.json.JsonObject): RepoModule? {
+        val pkgId = obj["name"]?.jsonPrimitive?.content ?: return null
+        val displayTitle = obj["description"]?.jsonPrimitive?.content?.ifBlank { pkgId } ?: pkgId
+        val summary = obj["summary"]?.jsonPrimitive?.content.orEmpty()
+        val version = obj["latestRelease"]?.jsonPrimitive?.content.orEmpty()
+        val collabs = obj["collaborators"]?.jsonArray.orEmpty()
+        val firstCollab = collabs.firstOrNull()?.jsonObject
+        val author = firstCollab?.get("login")?.jsonPrimitive?.content
+            ?: firstCollab?.get("name")?.jsonPrimitive?.content
+            ?: source.name
+        val avatar = firstCollab?.get("avatarUrl")?.jsonPrimitive?.content.orEmpty()
+            .ifBlank { if (author != source.name && !author.contains(' ')) "https://github.com/$author.png?size=128" else "" }
+        val repoUrl = obj["url"]?.jsonPrimitive?.content.orEmpty()
+            .ifBlank { "https://github.com/Xposed-Modules-Repo/$pkgId" }
+        val hpUrl = obj["homepageUrl"]?.jsonPrimitive?.content.orEmpty().ifBlank { repoUrl }
+        val stars = obj["stargazerCount"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+        val updated = (obj["latestReleaseTime"]?.jsonPrimitive?.content ?: obj["updatedAt"]?.jsonPrimitive?.content).orEmpty().take(10)
+
+        // Extract direct APK asset URL if embedded in releases array
+        val embeddedApk = obj["releases"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("releaseAssets")?.jsonArray?.firstOrNull { a ->
+                a.jsonObject["name"]?.jsonPrimitive?.content.orEmpty().endsWith(".apk", true)
+            }?.jsonObject?.get("downloadUrl")?.jsonPrimitive?.content.orEmpty()
+
+        return RepoModule(
+            id = pkgId,
+            name = displayTitle,
+            version = version,
+            author = author,
+            description = summary.ifBlank { pkgId },
+            sourceId = source.id,
+            sourceName = source.name,
+            iconUrl = avatar,
+            detailUrl = "https://modules.lsposed.org/module/${java.net.URLEncoder.encode(pkgId, "UTF-8")}.json",
+            homepageUrl = hpUrl,
+            downloadUrl = embeddedApk,
+            stars = stars,
+            updatedAt = updated,
+            isXposed = true
+        )
+    }
+
+    private fun parseGitHubOrgFallback(source: RepoSource, body: String): List<RepoModule> {
+        val arr = json.parseToJsonElement(body.trim()).jsonArray
+        return arr.mapNotNull { el ->
+            val obj = runCatching { el.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val name = obj["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            if (name == "modules" || name == ".github" || name == "submission") return@mapNotNull null
+            val desc = obj["description"]?.jsonPrimitive?.content.orEmpty()
+            val htmlUrl = obj["html_url"]?.jsonPrimitive?.content.orEmpty()
+            val stars = obj["stargazers_count"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+            val updated = obj["pushed_at"]?.jsonPrimitive?.content.orEmpty().take(10)
+            RepoModule(
+                id = name,
+                name = desc.ifBlank { name },
+                version = "",
+                author = "Xposed-Modules-Repo",
+                description = name,
+                sourceId = source.id,
+                sourceName = source.name,
+                iconUrl = "",
+                detailUrl = "https://modules.lsposed.org/module/${java.net.URLEncoder.encode(name, "UTF-8")}.json",
+                homepageUrl = htmlUrl,
+                downloadUrl = "",
+                stars = stars,
+                updatedAt = updated,
+                isXposed = true
+            )
+        }
+    }
+
+    private fun parseKsunEntry(source: RepoSource, obj: kotlinx.serialization.json.JsonObject): RepoModule? {
+        val name = obj["name"]?.jsonPrimitive?.content ?: return null
+        val repoUrl = obj["repoUrl"]?.jsonPrimitive?.content.orEmpty()
+        val slug = extractGitHubSlug(repoUrl)
+        val id = slug?.substringAfter('/') ?: name.lowercase().replace(Regex("[^a-z0-9._-]"), "_")
+        val owner = slug?.substringBefore('/').orEmpty()
+        val icon = obj["bannerUrl"]?.jsonPrimitive?.content.orEmpty()
+            .ifBlank { if (owner.isNotBlank()) "https://github.com/$owner.png?size=128" else "" }
+        return RepoModule(
+            id = id,
+            name = name,
+            version = obj["version"]?.jsonPrimitive?.content.orEmpty(),
+            author = obj["author"]?.jsonPrimitive?.content ?: source.name,
+            description = obj["description"]?.jsonPrimitive?.content.orEmpty(),
+            sourceId = source.id,
+            sourceName = source.name,
+            iconUrl = icon,
+            homepageUrl = repoUrl,
+            downloadUrl = "",
+            isXposed = false
+        )
+    }
+
+    private fun parseAltEntry(source: RepoSource, obj: kotlinx.serialization.json.JsonObject): RepoModule? {
+        val id = obj["id"]?.jsonPrimitive?.content ?: return null
+        val zip = obj["zip_url"]?.jsonPrimitive?.content ?: obj["zipUrl"]?.jsonPrimitive?.content.orEmpty()
+        val notes = obj["notes_url"]?.jsonPrimitive?.content.orEmpty()
+        val stars = obj["stars"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+        return RepoModule(
+            id = id,
+            name = obj["name"]?.jsonPrimitive?.content?.ifBlank { id } ?: id,
+            version = obj["version"]?.jsonPrimitive?.content.orEmpty(),
+            author = "Magisk Alt Repo",
+            description = obj["description"]?.jsonPrimitive?.content.orEmpty().ifBlank { "Magisk Alt Repo 模块 · ★ $stars" },
+            sourceId = source.id,
+            sourceName = source.name,
+            iconUrl = "",
+            detailUrl = notes,
+            homepageUrl = "https://github.com/Magisk-Modules-Alt-Repo/$id",
+            downloadUrl = zip,
+            stars = stars,
+            isXposed = false
+        )
+    }
+
+    private fun parseGenericEntry(source: RepoSource, obj: kotlinx.serialization.json.JsonObject): RepoModule? {
+        val id = obj["id"]?.jsonPrimitive?.content ?: obj["name"]?.jsonPrimitive?.content ?: return null
+        val name = obj["name"]?.jsonPrimitive?.content ?: id
+        val version = obj["version"]?.jsonPrimitive?.content ?: obj["latestRelease"]?.jsonPrimitive?.content ?: ""
+        val author = obj["author"]?.jsonPrimitive?.content ?: source.name
+        val desc = obj["description"]?.jsonPrimitive?.content ?: obj["summary"]?.jsonPrimitive?.content ?: ""
+        val zipUrl = obj["zipUrl"]?.jsonPrimitive?.content
+            ?: obj["zip_url"]?.jsonPrimitive?.content
+            ?: obj["downloadUrl"]?.jsonPrimitive?.content ?: ""
+        val icon = obj["icon"]?.jsonPrimitive?.content ?: obj["iconUrl"]?.jsonPrimitive?.content ?: ""
+        return RepoModule(
+            id = id,
+            name = name,
+            version = version,
+            author = author,
+            description = desc,
+            sourceId = source.id,
+            sourceName = source.name,
+            iconUrl = if (icon.startsWith("http")) icon else "",
+            homepageUrl = obj["homepageUrl"]?.jsonPrimitive?.content ?: obj["repoUrl"]?.jsonPrimitive?.content ?: obj["url"]?.jsonPrimitive?.content ?: "",
+            downloadUrl = zipUrl,
+            isXposed = false
+        )
+    }
+
+    private fun extractGitHubSlug(url: String): String? {
+        val m = Regex("github\\.com/([^/]+/[^/?#]+)").find(url) ?: return null
+        return m.groupValues[1].removeSuffix(".git")
+    }
+
+    private fun stripHtml(html: String): String {
+        if (html.isBlank()) return ""
+        return html
+            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("<[^>]+>"), "")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
     }
 
     private fun httpGet(urlStr: String): String {
@@ -247,8 +718,11 @@ object ModuleRepoEngine {
             connectTimeout = 12_000
             readTimeout = 15_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Omnix/3.0")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36")
+            setRequestProperty("Accept", "application/json, text/plain, */*")
         }
+        val code = conn.responseCode
+        if (code !in 200..299) throw IllegalStateException("HTTP $code")
         return conn.inputStream.bufferedReader().use { it.readText() }
     }
 }

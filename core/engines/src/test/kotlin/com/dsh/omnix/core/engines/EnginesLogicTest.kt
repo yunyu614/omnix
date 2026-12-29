@@ -90,4 +90,36 @@ class EnginesLogicTest {
         assertTrue(EssentialCatalogEngine.entries.any { it.id == "shizuku" && !it.isModuleZip })
         assertTrue(DeviceSpoofEngine.presets.all { it.usageCategory.isNotBlank() && it.props.isNotEmpty() })
     }
+
+    @Test
+    fun repoParserHandlesKsuV1LspKsunAndAltSchemas() {
+        val ksuSrc = ModuleRepoEngine.defaultSources.first { it.id == "ksu" }
+        val ksuJson = """
+            {"schemaVersion":1,"modules":[{"id":"A-STEPS","name":"拟步","summary":"智能步数","authors":[{"name":"xiaoji0308"}],"icon":"assets/abc.webp","stable":{"version":"1204"},"stars":20,"starsRepository":"xiaoji0308/Steps","detail":"api/v1/modules/A-STEPS.json"}]}
+        """.trimIndent()
+        val ksuList = ModuleRepoEngine.parseRepoBody(ksuSrc, ksuJson)
+        assertEquals(1, ksuList.size)
+        assertEquals("https://modules.kernelsu.org/assets/abc.webp", ksuList[0].iconUrl)
+        assertEquals("https://modules.kernelsu.org/api/v1/modules/A-STEPS.json", ksuList[0].detailUrl)
+        assertEquals("1204", ksuList[0].version)
+
+        val lspSrc = ModuleRepoEngine.defaultSources.first { it.id == "lsp" }
+        val lspJson = """
+            [{"name":"com.demo.hook","description":"Demo Hook","summary":"Test summary","latestRelease":"v2.0","url":"https://github.com/Xposed-Modules-Repo/com.demo.hook","collaborators":[{"login":"dev","avatarUrl":"https://avatars.example/dev.png"}],"releases":[{"releaseAssets":[{"name":"app.apk","downloadUrl":"https://example.com/app.apk"}]}]}]
+        """.trimIndent()
+        val lspList = ModuleRepoEngine.parseRepoBody(lspSrc, lspJson)
+        assertEquals(1, lspList.size)
+        assertTrue(lspList[0].isXposed)
+        assertEquals("Demo Hook", lspList[0].name)
+        assertEquals("https://avatars.example/dev.png", lspList[0].iconUrl)
+        assertEquals("https://example.com/app.apk", lspList[0].downloadUrl)
+
+        val altSrc = ModuleRepoEngine.defaultSources.first { it.id == "alt" }
+        val altJson = """
+            {"modules":[{"id":"abootloop","stars":457,"notes_url":"https://raw.githubusercontent.com/x/README.md","zip_url":"https://github.com/x/archive/main.zip"}]}
+        """.trimIndent()
+        val altList = ModuleRepoEngine.parseRepoBody(altSrc, altJson)
+        assertEquals(1, altList.size)
+        assertEquals("https://github.com/x/archive/main.zip", altList[0].downloadUrl)
+    }
 }

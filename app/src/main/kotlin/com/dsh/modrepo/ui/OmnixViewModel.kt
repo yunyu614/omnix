@@ -66,6 +66,12 @@ class OmnixViewModel(application: Application) : AndroidViewModel(application) {
     private val _repoModules = MutableStateFlow<List<RepoModule>>(emptyList())
     val repoModules: StateFlow<List<RepoModule>> = _repoModules.asStateFlow()
 
+    private val _repoLoading = MutableStateFlow(false)
+    val repoLoading: StateFlow<Boolean> = _repoLoading.asStateFlow()
+
+    private val _repoSources = MutableStateFlow(ModuleRepoEngine.getAllSources(application))
+    val repoSources: StateFlow<List<com.dsh.omnix.core.engines.RepoSource>> = _repoSources.asStateFlow()
+
     private val _bootScripts = MutableStateFlow<List<BootScriptItem>>(emptyList())
     val bootScripts: StateFlow<List<BootScriptItem>> = _bootScripts.asStateFlow()
 
@@ -83,6 +89,9 @@ class OmnixViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshEnvironment(force = false)
+        // Hydrate repo cache immediately so repository screen opens instantaneously
+        val cached = ModuleRepoEngine.loadCachedModules(application)
+        if (cached.isNotEmpty()) _repoModules.value = cached
     }
 
     fun notify(msg: String) {
@@ -156,11 +165,32 @@ class OmnixViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadRepoModules() {
+    fun refreshRepoSources() {
+        _repoSources.value = ModuleRepoEngine.getAllSources(ctx)
+    }
+
+    fun toggleRepoSource(sourceId: String, enabled: Boolean) {
+        ModuleRepoEngine.setSourceEnabled(ctx, sourceId, enabled)
+        refreshRepoSources()
+    }
+
+    fun removeCustomRepoSource(sourceId: String) {
+        ModuleRepoEngine.removeCustomSource(ctx, sourceId)
+        refreshRepoSources()
+    }
+
+    fun loadRepoModules(silent: Boolean = false) {
         viewModelScope.launch {
+            _repoLoading.value = true
+            refreshRepoSources()
             val res = ModuleRepoEngine.fetchModules(ctx)
-            if (res.ok) _repoModules.value = res.data.orEmpty()
-            else notify(res.message)
+            _repoLoading.value = false
+            if (res.ok && res.data != null) {
+                _repoModules.value = res.data!!.modules
+                if (!silent) notify(res.message)
+            } else {
+                notify(res.message)
+            }
         }
     }
 

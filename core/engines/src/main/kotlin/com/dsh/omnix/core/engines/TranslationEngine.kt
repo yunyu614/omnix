@@ -51,7 +51,7 @@ object TranslationEngine {
             }
         }
 
-    internal fun containsMostlyChinese(text: String): Boolean {
+    fun containsMostlyChinese(text: String): Boolean {
         val cjk = text.count { it in '\u4E00'..'\u9FFF' }
         return cjk >= 4 && cjk * 3 >= text.length
     }

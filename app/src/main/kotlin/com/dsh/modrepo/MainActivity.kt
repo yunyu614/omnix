@@ -133,6 +133,7 @@ private fun OmnixRootApp(initialDeepLink: String?) {
                 composable("tool/appops") { AppOpsScreen(vm) { navController.popBackStack() } }
                 composable("tool/partitions") { PartitionsPayloadScreen(vm) { navController.popBackStack() } }
                 composable("tool/reboot") { RebootRescueScreen(vm) { navController.popBackStack() } }
+                composable("tool/bootscripts") { com.dsh.modrepo.ui.BootScriptsScreen(vm) { navController.popBackStack() } }
                 composable("tool/dexopt") { DexOptScreen(vm) { navController.popBackStack() } }
                 composable("tool/diagnostics") { DiagnosticsScreen(vm) { navController.popBackStack() } }
                 composable("tool/logcat") { LogcatScreen(vm) { navController.popBackStack() } }
