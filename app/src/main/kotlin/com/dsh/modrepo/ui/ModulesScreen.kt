@@ -36,7 +36,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.dsh.modrepo.ui.components.TerminalOutputSheet
 import com.dsh.modrepo.ui.components.shareFile
 import com.dsh.modrepo.webui.WebUiActivity
+import com.dsh.omnix.core.designsystem.OmnixLiquidSearchBar
+import com.dsh.omnix.core.designsystem.OmnixLiquidToggle
 import com.dsh.omnix.core.designsystem.OmnixStatusPill
 import com.dsh.omnix.core.designsystem.OmnixTonalCard
 import com.dsh.omnix.core.designsystem.StatusTone
@@ -149,13 +150,13 @@ fun ModulesScreen(
             .statusBarsPadding()
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("模块中心", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("模块中心", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
             Row {
                 if (tabIndex == 0) {
                     IconButton(onClick = { zipPicker.launch(arrayOf("application/zip", "*/*")) }) {
@@ -266,7 +267,7 @@ fun ModulesScreen(
                                     )
                                 }
                                 if (!mod.isXposed) {
-                                    Switch(
+                                    OmnixLiquidToggle(
                                         checked = mod.enabled,
                                         onCheckedChange = { checked ->
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -342,14 +343,12 @@ fun ModulesScreen(
             }
 
             1 -> {
-                OutlinedTextField(
+                OmnixLiquidSearchBar(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("搜索模块名称、ID 或简介…") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "搜索模块名称、ID 或简介…"
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 val shown = repo.filter {
                     searchQuery.isBlank() ||
                         it.name.contains(searchQuery, true) ||
@@ -444,7 +443,7 @@ fun ModulesScreen(
                                     Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     OmnixStatusPill(text = item.stage, tone = StatusTone.INFO)
                                 }
-                                Switch(
+                                OmnixLiquidToggle(
                                     checked = item.executable,
                                     onCheckedChange = { en ->
                                         scope.launch {

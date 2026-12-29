@@ -36,10 +36,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import com.dsh.modrepo.ui.components.AppIconImage
 import com.dsh.modrepo.ui.components.shareFile
 import com.dsh.omnix.core.designsystem.LocalIsExpandedScreen
+import com.dsh.omnix.core.designsystem.OmnixLiquidSearchBar
+import com.dsh.omnix.core.designsystem.OmnixLiquidToggle
 import com.dsh.omnix.core.designsystem.OmnixStatusPill
 import com.dsh.omnix.core.designsystem.OmnixTonalCard
 import com.dsh.omnix.core.designsystem.StatusTone
@@ -79,13 +82,17 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ToolTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     TopAppBar(
-        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
             }
         },
-        actions = { actions() }
+        actions = { actions() },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
+        )
     )
 }
 
@@ -350,13 +357,11 @@ fun ComponentControlScreen(vm: OmnixViewModel, onBack: () -> Unit) {
     @Composable
     fun AppListPane(modifier: Modifier) {
         Column(modifier = modifier) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OmnixLiquidSearchBar(
                     value = searchApp,
                     onValueChange = { searchApp = it },
-                    placeholder = { Text("搜索要管理组件的应用…") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "搜索要管理组件的应用…"
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -364,7 +369,7 @@ fun ComponentControlScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("解锁系统应用（谨慎操作）", style = MaterialTheme.typography.bodySmall)
-                    Switch(checked = allowSystemUnlock, onCheckedChange = { allowSystemUnlock = it })
+                    OmnixLiquidToggle(checked = allowSystemUnlock, onCheckedChange = { allowSystemUnlock = it })
                 }
             }
             val shown = allApps.filter { app ->
@@ -416,12 +421,10 @@ fun ComponentControlScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                     }
                 }
                 Text(controlMode.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
+                OmnixLiquidSearchBar(
                     value = compSearch,
                     onValueChange = { compSearch = it },
-                    placeholder = { Text("过滤组件类名（如 Ad / Push / Splash）…") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "过滤组件类名（如 Ad / Push / Splash）…"
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = onlySmartTagged, onClick = { onlySmartTagged = !onlySmartTagged }, label = { Text("仅看疑似广告/推送/自启") })
@@ -461,7 +464,7 @@ fun ComponentControlScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                                     if (!comp.pmEnabled) OmnixStatusPill("PM 已禁用", StatusTone.DANGER)
                                 }
                             }
-                            Switch(
+                            OmnixLiquidToggle(
                                 checked = !comp.isBlocked,
                                 onCheckedChange = { enable ->
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -655,7 +658,7 @@ fun DeviceSpoofScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                             Text("PIF / TrickyStore 友好模式", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text("跳过 ro.build.fingerprint 与 description，防止和完整性模块打架", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = pifFriendly, onCheckedChange = { pifFriendly = it })
+                        OmnixLiquidToggle(checked = pifFriendly, onCheckedChange = { pifFriendly = it })
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -667,7 +670,7 @@ fun DeviceSpoofScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                             Text("生成持久化 Root 模块 (omnix_spoof)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text("开启后重启自动保持；关闭则仅临时生效，重启自动恢复", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = persistentModule, onCheckedChange = { persistentModule = it })
+                        OmnixLiquidToggle(checked = persistentModule, onCheckedChange = { persistentModule = it })
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

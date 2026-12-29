@@ -20,9 +20,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 enum class CatalogCategory(val label: String) {
+    AUTHOR_ECOSYSTEM("同源生态"),
     ROOT_MANAGER("Root 管理器"),
-    FRAMEWORK_MODULE("常用框架与底座"),
-    TOOL_APP("玩机必备应用")
+    FRAMEWORK_MODULE("核心框架与底座"),
+    TOOL_APP("实用工具")
 }
 
 @Serializable
@@ -35,6 +36,7 @@ data class CatalogEntry(
     val moduleIdHint: String = "",
     val isModuleZip: Boolean = false,
     val assetKeyword: String = "",
+    val webUrl: String = "",
     val description: String,
     val installedVersion: String = ""
 )
@@ -44,6 +46,55 @@ object EssentialCatalogEngine {
     private val json = Json { ignoreUnknownKeys = true }
 
     val entries: List<CatalogEntry> = listOf(
+        // 同源生态（作者自研全家桶，替代外部墓碑）
+        CatalogEntry(
+            id = "freezerx",
+            name = "FreezerX",
+            category = CatalogCategory.AUTHOR_ECOSYSTEM,
+            githubRepo = "yunyu614/FreezerX",
+            packageName = "com.yunyu.freezerx",
+            description = "自研 Android 12–17 Root + 原生 eBPF 后台墓碑冻结、跨 ROM 功耗监测与无系统精简中心"
+        ),
+        CatalogEntry(
+            id = "autopurge-pro",
+            name = "AutoPurge-Pro",
+            category = CatalogCategory.AUTHOR_ECOSYSTEM,
+            githubRepo = "yunyu614/AutoPurge-Pro",
+            moduleIdHint = "autopurge",
+            isModuleZip = true,
+            description = "自研 ARM64 Root 深度清理与存储管理模块，支持大文件/重复文件分析、APK 管理与 WebUI"
+        ),
+        CatalogEntry(
+            id = "lc-store",
+            name = "LC Store 应用商店",
+            category = CatalogCategory.AUTHOR_ECOSYSTEM,
+            githubRepo = "yunyu614/lc-store",
+            description = "自研聚合 32 个应用源的 Android 商店：多源搜软件、历史旧版回退、LSPosed 工坊与换机清单"
+        ),
+        CatalogEntry(
+            id = "hyperkit",
+            name = "HyperKit",
+            category = CatalogCategory.AUTHOR_ECOSYSTEM,
+            githubRepo = "yunyu614/HyperKit",
+            description = "自研 HyperOS 一体化 LSPosed 工具箱：核心破解 + 主题解锁 + 现代安装器"
+        ),
+        CatalogEntry(
+            id = "adblock-hub",
+            name = "AdBlock-Hub 去广告规则库",
+            category = CatalogCategory.AUTHOR_ECOSYSTEM,
+            githubRepo = "yunyu614/AdBlock-Hub",
+            webUrl = "https://yunyu614.github.io/AdBlock-Hub/",
+            description = "自研去广告规则与工具工作台：AdGuard Home / Mihomo / Hosts 一键配单与线路测速"
+        ),
+        CatalogEntry(
+            id = "gkd-hub",
+            name = "GKD-Subscription-Hub",
+            category = CatalogCategory.AUTHOR_ECOSYSTEM,
+            githubRepo = "yunyu614/GKD-Subscription-Hub",
+            webUrl = "https://yunyu614.github.io/GKD-Subscription-Hub/",
+            description = "自研 GKD 订阅精选与本体下载工作台：防冲突组合、jsDelivr 加速与 gkd:// 一键导入"
+        ),
+
         // Root Managers
         CatalogEntry("ksu", "KernelSU", CatalogCategory.ROOT_MANAGER, "tiann/KernelSU", "me.weishu.kernelsu", description = "官方内核级 Root 方案（GKI / LKM）"),
         CatalogEntry("ksun", "KernelSU-Next", CatalogCategory.ROOT_MANAGER, "KernelSU-Next/KernelSU-Next", "com.rifsxd.ksunext", description = "社区活跃维护的 KernelSU 分支"),
@@ -59,8 +110,7 @@ object EssentialCatalogEngine {
         CatalogEntry("trickystore", "TrickyStore", CatalogCategory.FRAMEWORK_MODULE, "5ec1cff/TrickyStore", moduleIdHint = "tricky_store", isModuleZip = true, description = "基于 Keybox 的 TEE 证书模拟模块"),
 
         // Essential Tool Apps
-        CatalogEntry("shizuku", "Shizuku", CatalogCategory.TOOL_APP, "RikkaApps/Shizuku", "moe.shizuku.privileged.api", description = "免 Root 授权冻结、组件控制与分包安装"),
-        CatalogEntry("noactive", "NoActive 墓碑", CatalogCategory.TOOL_APP, "MyFlv/NoActive", "cn.myflv.noactive", description = "国产 ROM 常用 Xposed 后台墓碑优化")
+        CatalogEntry("shizuku", "Shizuku", CatalogCategory.TOOL_APP, "RikkaApps/Shizuku", "moe.shizuku.privileged.api", description = "免 Root 授权冻结、组件控制与分包安装")
     )
 
     suspend fun loadWithInstalledStatus(context: Context): List<CatalogEntry> = withContext(Dispatchers.IO) {
@@ -88,9 +138,6 @@ object EssentialCatalogEngine {
         }
     }
 
-    /**
-     * Resolves the latest GitHub Release asset (.apk or .zip) and downloads it to Download/Omnix/Catalog/.
-     */
     suspend fun downloadLatestAsset(context: Context, item: CatalogEntry): OpResult<File> =
         withContext(Dispatchers.IO) {
             runCatching {

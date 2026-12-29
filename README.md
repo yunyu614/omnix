@@ -32,8 +32,9 @@
 
 ## 功能全景
 
-### 1. 模块中心与玩机资源库
-- **玩机必备资源库（一键装管理器 / LSPosed）**：收录 KernelSU / KSUN / SukiSU / Magisk / APatch、LSPosed (JingMatrix)、ZygiskNext / ReZygisk、PlayIntegrityFix / TrickyStore、Shizuku、NoActive 官方直链，自动检测本机已装版本，一键下载安装 APK 或直接刷入模块 ZIP。
+### 1. 同源生态、模块中心与玩机资源库
+- **同源生态全家桶（直达自研生态）**：原生内置作者自研生态项目 —— [`FreezerX`](https://github.com/yunyu614/FreezerX)（eBPF 墓碑冻结与功耗中心）、[`AutoPurge-Pro`](https://github.com/yunyu614/AutoPurge-Pro)（深度存储清理模块）、[`LC Store`](https://github.com/yunyu614/lc-store)（32 源应用商店）、[`HyperKit`](https://github.com/yunyu614/HyperKit)（HyperOS 工具箱）、[`AdBlock-Hub`](https://yunyu614.github.io/AdBlock-Hub/)（去广告规则工作台）、[`GKD-Subscription-Hub`](https://yunyu614.github.io/GKD-Subscription-Hub/)（GKD 订阅工作台），应用/模块一键拉取安装或刷入，在线工作台一键直达。
+- **玩机必备资源库**：同时收录 KernelSU / KSUN / SukiSU / Magisk / APatch、LSPosed (JingMatrix)、ZygiskNext / ReZygisk、PlayIntegrityFix / TrickyStore、Shizuku 官方直链，自动检测本机已装版本，一键下载安装 APK 或直接刷入模块 ZIP。
 - **多源聚合仓库 + 一键中文翻译**：聚合 KernelSU 官方、Magisk Alt Repo、LSPosed 模块库，支持自定义 JSON 订阅源、模块简介按需中文翻译（本地持久缓存）、下载后弹窗一键刷入、已装模块新版角标比对。
 - **已安装模块深度管理**：Root / Xposed 分组展示；支持启用/停用、卸载、SAF 本地刷入模块 ZIP、流式终端执行 Action、**内置模块 WebUI 容器**（兼容 KernelSU / APatch / MMRL `webroot` 规范）。
 - **文件透视、冲突检测与换机快照**：查看单个模块修改的系统文件；自动扫描多个已启用模块之间的路径覆盖冲突；一键导出并分享换机快照 JSON。
@@ -63,13 +64,13 @@
 
 ## UI 设计与多形态适配
 
-- **克制使用液态玻璃**：仅在顶部环境仪表盘与导航浮层使用 `AndroidLiquidGlass` 实时折射，长列表与高密度操作面板使用 Material 3 Tonal Surface，保障 120Hz 滚动性能与可读性。
+- **双层无递归 Liquid Glass 架构**：基于 [`Kyant0/AndroidLiquidGlass`](https://github.com/Kyant0/AndroidLiquidGlass)（`backdrop` + `shapes` 连续超椭圆/胶囊形态），Layer-0 渲染随主题色板呼吸的柔和环境光画布，页面内全部 Bento 卡片、胶囊搜索栏、弹性玻璃开关与按钮折射 Layer-0 环境光；Layer-2 悬浮玻璃底栏/侧边轨独立折射 Layer-1 滚动内容，兼顾通透质感、120Hz 流畅度与零递归崩溃。
 - **三档硬件自动降级**：
-  - Android 13+（API 33+）：AGSL 实时液态玻璃；
+  - Android 13+（API 33+）：AGSL 实时液态玻璃折射；
   - Android 12（API 31–32）：`RenderEffect` 轻量毛玻璃；
   - Android 7–11 或低功耗偏好：纯净实色模式（设置内随时可手动切换）。
 - **多设备形态自适应**：
-  - 竖屏手机：默认采用紧凑 Edge-to-Edge 贴底磨砂栏（可选「紧凑悬浮玻璃胶囊」）；
+  - 竖屏手机：支持紧凑贴底磨砂栏与悬浮玻璃胶囊底栏自由切换；
   - 折叠屏展开 / 平板 / 横屏（`>= 600dp`）：自动切换左侧玻璃 `NavigationRail`，组件禁用与 AppOps 支持左右双栏 Master-Detail 联动。
 - **个性化**：支持 Android 12+ Material You 动态取色、深浅色切换及 8 套主题色板（同步切换桌面图标）。
 

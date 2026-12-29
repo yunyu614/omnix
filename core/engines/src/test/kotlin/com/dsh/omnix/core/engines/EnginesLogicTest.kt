@@ -81,6 +81,11 @@ class EnginesLogicTest {
 
     @Test
     fun catalogAndSpoofPresetsAreWellFormed() {
+        assertTrue(EssentialCatalogEngine.entries.any { it.id == "freezerx" && it.category == CatalogCategory.AUTHOR_ECOSYSTEM })
+        assertTrue(EssentialCatalogEngine.entries.any { it.id == "autopurge-pro" && it.isModuleZip })
+        assertTrue(EssentialCatalogEngine.entries.any { it.id == "adblock-hub" && it.webUrl.startsWith("https://") })
+        assertTrue(EssentialCatalogEngine.entries.any { it.id == "gkd-hub" && it.webUrl.startsWith("https://") })
+        assertTrue(EssentialCatalogEngine.entries.none { it.id == "noactive" })
         assertTrue(EssentialCatalogEngine.entries.any { it.id == "lsposed" && it.isModuleZip })
         assertTrue(EssentialCatalogEngine.entries.any { it.id == "shizuku" && !it.isModuleZip })
         assertTrue(DeviceSpoofEngine.presets.all { it.usageCategory.isNotBlank() && it.props.isNotEmpty() })

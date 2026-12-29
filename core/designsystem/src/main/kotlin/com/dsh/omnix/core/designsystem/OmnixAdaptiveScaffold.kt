@@ -1,6 +1,9 @@
 package com.dsh.omnix.core.designsystem
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -35,12 +36,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 
 data class OmnixNavDestination(
     val route: String,
@@ -50,13 +54,10 @@ data class OmnixNavDestination(
 )
 
 /**
- * Adaptive navigation scaffold engineered for multi-device Android form factors:
- * - Compact phones (< 600dp): Edge-to-Edge docked frosted bar (default) OR optional compact
- *   floating glass capsule (configured in Settings) — never copying oversized iOS demo chrome.
- * - Foldables / Tablets / Landscape (>= 600dp): Left glass NavigationRail + expanded content area.
- *
- * Wraps the scrolling content inside a single LayerBackdrop so floating glass bars refract live
- * content cleanly without extra render passes.
+ * Two-tier non-recursive Liquid Glass Scaffold:
+ * - Layer 0: OmnixAmbientBackground captured by `ambientBackdrop` (refracted by every card/button/pill).
+ * - Layer 1: Scrolling screens captured by `chromeBackdrop` (receives `LocalAmbientBackdrop`, NOT `chromeBackdrop`).
+ * - Layer 2: Floating Adaptive Navigation Chrome refracting `chromeBackdrop` (live scrolling content!).
  */
 @Composable
 fun OmnixAdaptiveScaffold(
@@ -68,16 +69,21 @@ fun OmnixAdaptiveScaffold(
     content: @Composable (contentPadding: PaddingValues) -> Unit
 ) {
     val navStyle = LocalNavBarStyle.current
-    val backdrop = rememberLayerBackdrop()
+    val ambientBackdrop = rememberLayerBackdrop()
+    val chromeBackdrop = rememberLayerBackdrop()
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isExpanded = maxWidth >= 600.dp
 
+        // Layer 0: Lush ambient glass background (sibling behind everything)
+        OmnixAmbientBackground(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(ambientBackdrop)
+        )
+
         CompositionLocalProvider(
+            LocalAmbientBackdrop provides ambientBackdrop,
             LocalIsExpandedScreen provides isExpanded
         ) {
             if (isExpanded) {
@@ -87,7 +93,7 @@ fun OmnixAdaptiveScaffold(
                         .displayCutoutPadding()
                 ) {
                     if (showNavigation) {
-                        CompositionLocalProvider(LocalOmnixBackdrop provides backdrop) {
+                        CompositionLocalProvider(LocalOmnixBackdrop provides ambientBackdrop) {
                             OmnixGlassNavigationRail(
                                 destinations = destinations,
                                 currentRoute = currentRoute,
@@ -99,10 +105,10 @@ fun OmnixAdaptiveScaffold(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .layerBackdrop(backdrop)
+                                .layerBackdrop(chromeBackdrop)
                         ) {
                             CompositionLocalProvider(LocalOmnixBackdrop provides null) {
-                                content(PaddingValues(bottom = 16.dp))
+                                content(PaddingValues(bottom = 20.dp))
                             }
                         }
                         SnackbarHost(
@@ -117,14 +123,14 @@ fun OmnixAdaptiveScaffold(
             } else {
                 val bottomReserved = when {
                     !showNavigation -> 0.dp
-                    navStyle == NavBarStyle.COMPACT_CAPSULE -> 92.dp
-                    else -> 76.dp
+                    navStyle == NavBarStyle.COMPACT_CAPSULE -> 94.dp
+                    else -> 80.dp
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(backdrop)
+                            .layerBackdrop(chromeBackdrop)
                     ) {
                         CompositionLocalProvider(LocalOmnixBackdrop provides null) {
                             content(PaddingValues(bottom = bottomReserved))
@@ -136,11 +142,15 @@ fun OmnixAdaptiveScaffold(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(bottom = if (showNavigation) bottomReserved + 8.dp else 16.dp, start = 16.dp, end = 16.dp)
+                            .padding(
+                                bottom = if (showNavigation) bottomReserved + 8.dp else 16.dp,
+                                start = 16.dp,
+                                end = 16.dp
+                            )
                     )
 
                     if (showNavigation) {
-                        CompositionLocalProvider(LocalOmnixBackdrop provides backdrop) {
+                        CompositionLocalProvider(LocalOmnixBackdrop provides chromeBackdrop) {
                             when (navStyle) {
                                 NavBarStyle.EDGE_DOCKED -> OmnixDockedGlassBar(
                                     destinations = destinations,
@@ -155,7 +165,7 @@ fun OmnixAdaptiveScaffold(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .navigationBarsPadding()
-                                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                                        .padding(horizontal = 24.dp, vertical = 12.dp)
                                 )
                             }
                         }
@@ -174,27 +184,25 @@ private fun OmnixDockedGlassBar(
     modifier: Modifier = Modifier
 ) {
     OmnixGlassSurface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        blurRadius = 16.dp,
-        refractionHeight = 6.dp,
-        refractionAmount = 12.dp,
-        contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .navigationBarsPadding(),
+        shape = RoundedRectangle(26.dp),
+        blurRadius = 20.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 20.dp,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(58.dp)
-                .padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
             destinations.forEach { dest ->
-                val selected = currentRoute == dest.route
                 NavBarItem(
                     dest = dest,
-                    selected = selected,
+                    selected = currentRoute == dest.route,
                     onClick = { onSelectRoute(dest.route) },
                     modifier = Modifier.weight(1f)
                 )
@@ -212,22 +220,21 @@ private fun OmnixCompactCapsuleBar(
 ) {
     OmnixGlassSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        blurRadius = 14.dp,
-        refractionHeight = 10.dp,
-        refractionAmount = 18.dp,
+        shape = Capsule(),
+        blurRadius = 20.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 24.dp,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             destinations.forEach { dest ->
-                val selected = currentRoute == dest.route
                 NavBarItem(
                     dest = dest,
-                    selected = selected,
+                    selected = currentRoute == dest.route,
                     onClick = { onSelectRoute(dest.route) },
                     modifier = Modifier.weight(1f)
                 )
@@ -244,18 +251,18 @@ private fun OmnixGlassNavigationRail(
 ) {
     OmnixGlassSurface(
         modifier = Modifier
-            .width(84.dp)
+            .width(86.dp)
             .fillMaxHeight()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        shape = RoundedCornerShape(24.dp),
-        blurRadius = 14.dp,
-        refractionHeight = 8.dp,
-        refractionAmount = 14.dp
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        shape = RoundedRectangle(28.dp),
+        blurRadius = 20.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 18.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(vertical = 14.dp),
+            modifier = Modifier.fillMaxSize().padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -290,14 +297,19 @@ private fun NavBarItem(
         label = "navColor"
     )
     val pillBg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
         label = "navPill"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "navScale"
     )
     val interaction = remember { MutableInteractionSource() }
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Capsule())
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -305,7 +317,7 @@ private fun NavBarItem(
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
+                .clip(Capsule())
                 .background(pillBg)
                 .padding(horizontal = 14.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
@@ -314,7 +326,7 @@ private fun NavBarItem(
                 imageVector = if (selected) dest.selectedIcon else dest.icon,
                 contentDescription = dest.label,
                 tint = color,
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(21.dp).scale(iconScale)
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -322,7 +334,7 @@ private fun NavBarItem(
             text = dest.label,
             color = color,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1
         )
     }

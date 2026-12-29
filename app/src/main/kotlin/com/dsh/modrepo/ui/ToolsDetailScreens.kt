@@ -31,7 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +56,8 @@ import com.dsh.modrepo.ui.components.copyText
 import com.dsh.modrepo.ui.components.shareFile
 import com.dsh.modrepo.ui.components.sharePlainText
 import com.dsh.omnix.core.designsystem.LocalIsExpandedScreen
+import com.dsh.omnix.core.designsystem.OmnixLiquidSearchBar
+import com.dsh.omnix.core.designsystem.OmnixLiquidToggle
 import com.dsh.omnix.core.designsystem.OmnixStatusPill
 import com.dsh.omnix.core.designsystem.OmnixTonalCard
 import com.dsh.omnix.core.designsystem.StatusTone
@@ -112,12 +113,10 @@ fun AppFreezeScreen(vm: OmnixViewModel, onBack: () -> Unit) {
             }
         )
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            OmnixLiquidSearchBar(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("搜索应用名称或包名…") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                placeholder = "搜索应用名称或包名…"
             )
             if (presets.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -328,12 +327,10 @@ fun ApkExportInstallScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                 }
             }
             item {
-                OutlinedTextField(
+                OmnixLiquidSearchBar(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("筛选要纯导出的应用（仅导出纯 APK / .apks，不碰数据）") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "筛选要纯导出的应用（仅导出纯 APK / .apks）"
                 )
             }
             val shown = apps.filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }
@@ -379,7 +376,11 @@ fun AppOpsScreen(vm: OmnixViewModel, onBack: () -> Unit) {
     fun AppList(modifier: Modifier) {
         Column(modifier = modifier) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text("选择应用查看 AppOps 权限…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OmnixLiquidSearchBar(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "选择应用查看 AppOps 权限…"
+                )
             }
             val shown = apps.filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -747,7 +748,7 @@ fun PartitionsPayloadScreen(vm: OmnixViewModel, onBack: () -> Unit) {
                     Text("写入前将强制执行 Magic Header 镜像头校验与容量检查。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("刷前自动备份原分区（强烈推荐）", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = flashAutoBackup, onCheckedChange = { flashAutoBackup = it })
+                        OmnixLiquidToggle(checked = flashAutoBackup, onCheckedChange = { flashAutoBackup = it })
                     }
                 }
             },
@@ -892,7 +893,11 @@ fun DexOptScreen(vm: OmnixViewModel, onBack: () -> Unit) {
             }
             if (!compileAll) {
                 item {
-                    OutlinedTextField(value = search, onValueChange = { search = it }, placeholder = { Text("搜索要优化的应用…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OmnixLiquidSearchBar(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = "搜索要优化的应用…"
+                    )
                 }
                 val shown = apps.filter { search.isBlank() || it.label.contains(search, true) || it.packageName.contains(search, true) }
                 items(shown, key = { it.packageName }) { app ->
