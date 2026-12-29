@@ -1,11 +1,15 @@
-name: Build Omnix V3.0
+name: Build & Release Omnix V3.0
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -29,8 +33,33 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Upload Debug APK
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Omnix-v3-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          cp app/build/outputs/apk/debug/app-debug.apk "Omnix-${VER}.apk"
+          gh release create "${TAG}" "Omnix-${VER}.apk" \
+            --title "${TAG} — 原生 Compose + Liquid Glass 全面重构" \
+            --notes "## Omnix ${TAG}
+
+          ### 架构与 UI 重构
+          - 全面迁移至原生 **Kotlin + Jetpack Compose + Material 3** 多模块架构（minSdk 24 / Android 7.0+）。
+          - 接入 \`Kyant0/AndroidLiquidGlass\` 实现三档硬件自动降级渲染，支持竖屏贴底轻磨砂栏 / 紧凑悬浮胶囊切换，平板与折叠屏自动切换左侧玻璃 NavigationRail 与双栏布局。
+          - 新增 **Root + Shizuku 双通道权限底座**。
+
+          ### 核心功能
+          - **在线直链 & 本地 SAF Payload 按需提取**：输入 ROM 全量包直链通过 HTTP Range 列出全部分区，自动预选 \`init_boot\` / \`boot\` 按需多选提取。
+          - **Systemless Hosts（满血版）**：自动接入 Magisk/bindhosts 或一键部署通用挂载模块、规则订阅、黑白名单、域名查询与一键加白热放行。
+          - **组件级禁用（IFW + PM 双引擎）**：四大组件管理、疑似广告/推送/自启/统计智能高亮、SAF 规则导入导出与一键还原。
+          - **机型伪装（Spoof）**：旗舰预设 + 自定义方案 + 原值备份回读校验 + PIF/TrickyStore 冲突检测与友好模式 + 可选持久化模块。
+          - **模块中心 / 应用治理 / 分区安全 / 诊断工作台**：内置模块 WebUI 容器、冲突检测、开机脚本、场景冻结分组（联动磁贴）、纯 APK/\`.apks\` 导出、SAF 增强安装器、Magic Header 分区刷写校验、DEX2OAT 编译优化、纯只读电池健康与脱敏诊断报告。" \
+            || gh release upload "${TAG}" "Omnix-${VER}.apk" --clobber
