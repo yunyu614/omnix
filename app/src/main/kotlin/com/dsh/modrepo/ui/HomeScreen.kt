@@ -1,0 +1,329 @@
+package com.dsh.modrepo.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.dsh.omnix.core.designsystem.LocalGlassTier
+import com.dsh.omnix.core.designsystem.LocalIsExpandedScreen
+import com.dsh.omnix.core.designsystem.OmnixGlassSurface
+import com.dsh.omnix.core.designsystem.OmnixStatusPill
+import com.dsh.omnix.core.designsystem.OmnixTonalCard
+import com.dsh.omnix.core.designsystem.StatusTone
+import com.dsh.omnix.core.system.PrivilegeMode
+
+@Composable
+fun HomeScreen(
+    vm: OmnixViewModel,
+    contentPadding: PaddingValues,
+    onNavigate: (String) -> Unit
+) {
+    val env by vm.env.collectAsState()
+    val isExpanded = LocalIsExpandedScreen.current
+    val glassTier = LocalGlassTier.current
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = contentPadding.calculateBottomPadding() + 16.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Omnix",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "多机型 Root & Shizuku 系统工作台 · v3.0",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { vm.refreshEnvironment(force = true) }) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "刷新环境")
+                }
+            }
+        }
+
+        // Liquid Glass Hero Environment Card
+        item {
+            OmnixGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                blurRadius = 16.dp,
+                refractionHeight = 10.dp,
+                refractionAmount = 18.dp,
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = env.hardware?.let { "${it.brand} ${it.model}" } ?: "正在检测设备…",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${env.rom.romName} · Android ${env.hardware?.androidVersion ?: "-"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        val tone = when (env.privilege.mode) {
+                            PrivilegeMode.ROOT -> StatusTone.OK
+                            PrivilegeMode.SHIZUKU -> StatusTone.INFO
+                            PrivilegeMode.NONE -> StatusTone.WARN
+                        }
+                        OmnixStatusPill(text = env.privilege.mode.label, tone = tone)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OmnixStatusPill(
+                            text = env.root.label,
+                            tone = if (env.privilege.rootGranted) StatusTone.OK else StatusTone.INFO
+                        )
+                        OmnixStatusPill(
+                            text = if (env.rom.isAbDevice) "A/B (${env.rom.slotSuffix.trim('_').uppercase()})" else "单槽",
+                            tone = StatusTone.INFO
+                        )
+                        OmnixStatusPill(
+                            text = glassTier.label,
+                            tone = StatusTone.INFO
+                        )
+                    }
+
+                    if (env.privilege.mode == PrivilegeMode.NONE) {
+                        FilledTonalButton(
+                            onClick = { vm.requestShizuku() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("未检测到 Root — 点击连接 Shizuku 通道")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Telemetry strip: Battery (Pure Read-only) + Hardware
+        item {
+            val batt = env.battery
+            val hw = env.hardware
+            if (isExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BatterySummaryCard(batt, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
+                    HardwareSummaryCard(hw, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BatterySummaryCard(batt, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
+                    HardwareSummaryCard(hw, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
+                }
+            }
+        }
+
+        // Quick Actions
+        item {
+            Text(
+                text = "高频直达",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            val quickItems = listOf(
+                Triple("Systemless Hosts", Icons.Outlined.Dns, "tool/hosts"),
+                Triple("组件禁用 (IFW/PM)", Icons.Outlined.Tune, "tool/components"),
+                Triple("机型伪装", Icons.Outlined.Smartphone, "tool/spoof"),
+                Triple("应用冻结", Icons.Outlined.Extension, "tool/freeze"),
+                Triple("分区与 Payload", Icons.Outlined.Security, "tool/partitions"),
+                Triple("实时日志", Icons.Outlined.BugReport, "tool/logcat"),
+                Triple("高级重启", Icons.Outlined.PowerSettingsNew, "tool/reboot"),
+                Triple("DEX 优化", Icons.Outlined.Memory, "tool/dexopt")
+            )
+            val cols = if (isExpanded) 4 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                quickItems.chunked(cols).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        row.forEach { (title, icon, route) ->
+                            QuickActionTile(
+                                title = title,
+                                icon = icon,
+                                onClick = { onNavigate(route) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(cols - row.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Device Adaptation Quirks
+        item {
+            OmnixTonalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "本机多机型适配策略",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                env.quirks.forEach { q ->
+                    Text(
+                        text = "• $q",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatterySummaryCard(
+    batt: com.dsh.omnix.core.system.BatteryHealthInfo?,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    OmnixTonalCard(modifier = modifier, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("电池健康 (只读)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (batt != null) "${batt.level}% · ${batt.temperatureC}°C" else "读取中…",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = buildString {
+                if (batt?.healthPercent != null) append("健康 ${batt.healthPercent}% ")
+                if (batt?.cycleCount != null) append("· ${batt.cycleCount}次循环")
+                if (isEmpty()) append(batt?.status ?: "")
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun HardwareSummaryCard(
+    hw: com.dsh.omnix.core.system.HardwareProfile?,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    OmnixTonalCard(modifier = modifier, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.Memory, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("硬件与存储", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = hw?.totalRamGb ?: "读取中…",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = hw?.storageSummary ?: "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun QuickActionTile(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OmnixTonalCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+    }
+}

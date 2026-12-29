@@ -1,17 +1,22 @@
-# 构建产物
-build/
-out/
-# 工具与密钥（不入库）
-tools/*.jar
-tools/fonts/
-keystore/*.jks
-# 本机凭据
-.gh-token
-.gh-user
-# 日志与临时
-*.log
-# 本机临时文件（原 xa* 过宽，已收窄）
-xa*.tmp
-xa*.log
-__pycache__/
-*.pyc
+# Gradle & build outputs
+.gradle/
+**/build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+.cxx/
+captures/
+
+# Keystores & secrets
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
+# OS files
+.DS_Store
+Thumbs.db

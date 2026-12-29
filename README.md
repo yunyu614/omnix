@@ -2,181 +2,123 @@
 
 <img src="docs/assets/logo.png" width="88" alt="Omnix Logo">
 
-# Omnix · 奥米
+# Omnix · 奥米 V3
 
-### 面向 Android Root 用户的模块发现、管理与系统工具箱
+### 面向多机型 Android Root & Shizuku 用户的原生系统工作台
 
-**发现模块、管理 Root 环境、处理常用系统任务。把分散的玩机流程，整理成一个清晰的工作空间。**
+**原生 Kotlin + Jetpack Compose 全面重构。把模块生态、应用治理、Payload/分区刷写与系统诊断，收口进一个清晰、克制、跨机型一致的工作空间。**
 
-[![Version](https://img.shields.io/badge/version-2.4.8-2563eb)](https://github.com/yunyu614/omnix/releases)
-[![Android](https://img.shields.io/badge/Android-API%2021%2B-3ddc84)](#系统要求)
+[![Version](https://img.shields.io/badge/version-3.0.0-2563eb)](https://github.com/yunyu614/omnix/releases)
+[![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024)-3ddc84)](#系统要求)
+[![Architecture](https://img.shields.io/badge/UI-Jetpack%20Compose%20%2B%20Liquid%20Glass-7c3aed)](#ui-设计与多形态适配)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [产品官网](https://yunyu614.github.io/omnix/) · [使用文档](https://yunyu614.github.io/omnix/guide/) · [下载 APK](https://github.com/yunyu614/omnix/releases/latest) · [问题反馈](https://github.com/yunyu614/omnix/issues)
 
 </div>
 
-<p align="center">
-  <img src="docs/assets/shots/01-home.webp" width="19%" alt="首页">
-  <img src="docs/assets/shots/02-repo.webp" width="19%" alt="模块仓库">
-  <img src="docs/assets/shots/03-installed.webp" width="19%" alt="已安装模块">
-  <img src="docs/assets/shots/04-freeze.webp" width="19%" alt="应用冻结">
-  <img src="docs/assets/shots/05-partition.webp" width="19%" alt="镜像分区">
-</p>
+---
+
+## V3.0 核心升级亮点
+
+- **架构全面原生化**：彻底告别 v2 时代的 Java + WebView + `build.sh`，重构为标准多模块 Gradle 工程（`:core:system` / `:core:engines` / `:core:designsystem` / `:app`）。
+- **Root + Shizuku 双通道权限底座**：
+  - **Root 满血**：覆盖 Magisk / Alpha / Kitsune / KernelSU / KSUN / SukiSU / ReSukiSU / MKSU / APatch，串行 `su` 队列防并发抖动。
+  - **Shizuku 降级通道**：未 Root 机型同样可用应用冻结、组件禁用、AppOps、DEX2OAT 优化、Split APK 安装与系统日志。
+  - **基础模式**：无特权即可浏览模块仓库、纯导出 `.apk/.apks`、查看硬件档案与只读电池健康。
+- **克制且自适应的 Liquid Glass UI**：基于 [`Kyant0/AndroidLiquidGlass`](https://github.com/Kyant0/AndroidLiquidGlass) 封装三档硬件自动降级渲染与多设备形态自适应导航。
 
 ---
 
-## 项目简介
+## 功能全景
 
-Omnix（奥米）是一款面向 Android Root 用户的本地管理工具。它将公开模块索引、已安装模块管理和常用系统工具整合在同一个应用中，并根据设备的 Root 后端与 ROM 特征选择适当的操作路径。
+### 1. 模块中心
+- **多源聚合仓库 + 自定义订阅源**：聚合 KernelSU 官方、Magisk Alt Repo、LSPosed 模块库，支持添加自定义 JSON 订阅源、下载后弹窗一键刷入、已装模块新版角标比对。
+- **已安装模块深度管理**：Root / Xposed 分组展示；支持启用/停用、卸载、SAF 本地刷入模块 ZIP、流式终端执行 Action、**内置模块 WebUI 容器**（兼容 KernelSU / APatch / MMRL `webroot` 规范）。
+- **文件透视、冲突检测与换机快照**：查看单个模块修改的系统文件；自动扫描多个已启用模块之间的路径覆盖冲突；一键导出并分享换机快照 JSON。
+- **开机脚本管理**：可视化管理 `/data/adb/post-fs-data.d/` 与 `/data/adb/service.d/` 脚本，支持新建、开关可执行权限与终端试运行。
 
-Omnix 的重点不是简单地堆叠功能入口，而是让设备环境、操作能力和执行结果更清楚：先检测当前环境，再展示可用能力；执行系统级操作时，尽可能提供必要的校验、日志和恢复提示。
+### 2. 应用治理（Root / Shizuku）
+- **应用冻结与场景分组**：支持冻结（`disable-user`）/ 暂停（`suspend`）/ 隐藏（`hide`）/ 解冻，按 ROM 策略表自动选择 `pm` / `cmd package` / 单次 `SELinux 安全窗口`；支持自定义场景冻结分组，并与系统下拉快捷磁贴联动。
+- **组件级禁用（IFW + PM 双引擎）**：扫描 `Activity / Service / Receiver / Provider`；支持 **IFW 防火墙（`/data/system/ifw/`）** 与 **PM 通道** 自由切换，内置疑似广告/推送/自启/统计组件智能高亮标签、SAF 规则导入导出及一键还原全部组件。
+- **AppOps 深度权限**：管控后台运行、剪贴板读取、唤醒锁、悬浮窗与开机自启。
+- **纯 APK 导出与增强安装**：仅导出纯净 `.apk` / Split `.apks`（不触碰应用私有数据，跨机型零风险）；增强安装器支持 SAF 选包、安装前元数据与降级预览、`-d` 降级与 `.apks/.xapk/.apkm` 分包静默安装。
 
-- **模块发现：** 聚合多个公开模块来源，支持搜索、筛选、收藏和版本查看。
-- **模块管理：** 查看 Root / Xposed 模块状态，执行启用、停用、动作脚本和卸载。
-- **系统工具：** 提供应用冻结、分区镜像、机型属性管理、应用导出和关键分区备份等功能。
-- **设备适配：** 识别常见 Root 后端与 ROM 特征，按实际能力处理操作。
-- **本地优先：** 主要系统操作在设备本机执行；网络用于公开索引、文件下载和相关在线服务。
+### 3. 刷机、Payload 与分区安全中心（Root）
+- **在线直链 / 本地 SAF Payload 按需提取**：内置 `payload-dumper-go`（`libpayload_dumper.so`），输入 ROM 全量包 `http(s)` 直链即可通过 HTTP Range 解析出全部可提取分区及体积，自动置顶并预选本机推荐的 `init_boot` / `boot`，按需多选提取，无需下载整个大包。
+- **分区备份与四重校验刷写**：按芯片平台自动识别 EFS / Persist / NVRAM 等关键字库分区一键备份；SAF 选择 `.img` 刷写前强制执行 **Magic Header 镜像头校验 + 分区容量比对 + A/B 槽位提示 + 刷前自动备份原分区**。
+- **高级重启与救砖安全网**：支持重启至系统 / Recovery / Bootloader / Fastbootd / 安全模式（带二次确认），并按当前 Root 后端提供针对性救砖指引。
 
-## 功能概览
+### 4. 系统、网络与诊断
+- **Systemless Hosts 管理**：自动检测 Magisk Hosts / `bindhosts`，或一键部署通用 `/data/adb/modules/omnix_hosts` 绑定挂载模块；支持远程规则订阅、自定义黑白名单、**域名拦截查询与一键加白即时热放行**、一键暂停/恢复（同步接入下拉快捷磁贴）。
+- **机型伪装（Spoof）**：内置主流旗舰预设 + 自定义方案保存/切换 + 原值自动备份与写入后回读校验；自动检测 PlayIntegrityFix / TrickyStore 冲突并提供 **PIF 友好模式**（跳过 fingerprint），可选生成持久化模块 `/data/adb/modules/omnix_spoof` 或仅临时生效。
+- **DEX2OAT 编译优化**：调用原生 `cmd package compile` 支持全机或单应用多模式加速。
+- **环境体检、硬件与只读电池健康**：透明展示 SELinux、Bootloader、Zygisk、完整性生态模块、硬件档案与纯只读电池循环/健康度，支持一键导出**脱敏诊断报告**。
+- **实用工具**：实时 Logcat / dmesg / SELinux `avc: denied` / 崩溃日志工作台、跨 Android 8–16 Wi-Fi 密码查看与分享、安全残留清理、全局操作审计记录、下拉快捷磁贴（高级重启 / Hosts 开关 / 冻结分组）。
 
-### 模块仓库
+---
 
-- 聚合 KernelSU 官方、KernelSU-Next、Magisk Alt Repo 等公开索引。
-- LSPosed 官方来源采用分页加载。
-- 搜索、热门/最新排序、来源筛选、收藏和来源屏蔽。
-- 对多个来源中的重复条目进行合并处理。
-- 支持查看模块简介和版本信息。
+## UI 设计与多形态适配
 
-### 已安装模块
+- **克制使用液态玻璃**：仅在顶部环境仪表盘与导航浮层使用 `AndroidLiquidGlass` 实时折射，长列表与高密度操作面板使用 Material 3 Tonal Surface，保障 120Hz 滚动性能与可读性。
+- **三档硬件自动降级**：
+  - Android 13+（API 33+）：AGSL 实时液态玻璃；
+  - Android 12（API 31–32）：`RenderEffect` 轻量毛玻璃；
+  - Android 7–11 或低功耗偏好：纯净实色模式（设置内随时可手动切换）。
+- **多设备形态自适应**：
+  - 竖屏手机：默认采用紧凑 Edge-to-Edge 贴底磨砂栏（可选「紧凑悬浮玻璃胶囊」）；
+  - 折叠屏展开 / 平板 / 横屏（`>= 600dp`）：自动切换左侧玻璃 `NavigationRail`，组件禁用与 AppOps 支持左右双栏 Master-Detail 联动。
+- **个性化**：支持 Android 12+ Material You 动态取色、深浅色切换及 8 套主题色板（同步切换桌面图标）。
 
-- Root 模块与 Xposed 模块分组显示。
-- 支持启用、停用、批量操作、执行模块动作脚本和卸载。
-- 识别常见 Magisk、KernelSU 系及 APatch 等后端。
-- 对可匹配到仓库版本的模块提供更新提示。
-- 识别部分待生效状态。
-
-### 系统工具
-
-| 工具 | 说明 |
-| --- | --- |
-| 应用冻结 | 冻结/启用应用，支持多选和批量操作；可按设备环境选择操作通道。 |
-| 镜像分区 | 查看分区信息、导出镜像或写入目标分区；执行前进行必要检查。 |
-| 机型属性管理 | 使用预设或自定义系统属性配置，支持备份原值与还原。 |
-| 本地刷入 | 选择本地模块 ZIP，显示安装日志并支持安装脚本交互。 |
-| LSPosed 相关 | 提供项目内对应的模块入口；具体可用性取决于当前包和设备环境。 |
-| 字库备份 | 对设备支持的指定关键分区执行备份与校验。 |
-| 应用导出 | 导出已安装应用 APK，包含部分 split APK 场景。 |
-| 环境诊断 | 查看 Root 后端、ROM 信息和能力检测结果，导出诊断报告。 |
-
-### 个性化与辅助能力
-
-- 多套应用主题与深浅色显示。
-- 模块简介按需翻译，并使用本地缓存减少重复请求。
-- 首页展示设备信息、Root 状态与能力检测结果。
-
-> 功能是否可用取决于 Android 版本、ROM、Root 管理器和设备分区布局。请以应用内检测结果为准。
-
-## 界面预览
-
-更多界面截图与功能介绍请访问 [Omnix 产品官网](https://yunyu614.github.io/omnix/)。
+---
 
 ## 系统要求
 
-- **最低 SDK：** API 21（Android 5.0）。
-- **推荐环境：** 具备正常工作的 Root 管理器和授权能力的 Android 设备。
-- **Root：** 浏览公开模块索引不一定需要 Root；模块管理、冻结、分区读写等系统级功能需要相应权限。
-- **兼容性：** 不同厂商 ROM、Android 版本和 Root 后端的能力存在差异。最低可安装版本不代表所有功能在旧系统上均可使用。
+- **最低系统**：Android 7.0（API 24）
+- **目标版本**：Android 15（targetSdk 35 / compileSdk 36）
+- **架构**：`arm64-v8a`（内置 `libpayload_dumper.so`）
+- **权限**：浏览仓库与纯 APK 导出无需特权；应用冻结/组件/AppOps/DEX/分包安装支持 Shizuku 或 Root；模块/分区/Hosts/伪装需 Root。
 
-兼容性详情见 [设备与 Root 后端说明](https://yunyu614.github.io/omnix/guide/compatibility.html)。
-
-## 下载与安装
-
-1. 前往 [GitHub Releases](https://github.com/yunyu614/omnix/releases/latest)。
-2. 下载最新发布的 Omnix APK。
-3. 按 Android 系统提示完成安装。
-4. 首次执行需要 Root 的操作时，确认 Root 管理器弹出的授权请求。
-
-不同签名的构建可能无法覆盖安装。切换构建来源前，请先确认本地数据和配置已备份。
+---
 
 ## 从源码构建
 
-当前项目使用 Java、Android SDK Build Tools 与自定义脚本构建。
+需要 JDK 21 与 Android SDK（API 36）：
 
-需要：
-
-- JDK 8 或更高版本；
-- Android SDK android.jar；
-- Android Build Tools：aapt、d8、apksigner、zipalign；
-- 项目使用的 R8/D8 工具包。
-
-~~~bash
+```bash
 git clone https://github.com/yunyu614/omnix.git
 cd omnix
 
-export ANDROID_JAR=/path/to/android.jar
-export D8_JAR=/path/to/r8.jar
+# 运行核心单元测试
+./gradlew :core:system:testDebugUnitTest :core:engines:testDebugUnitTest
 
-./build.sh
-~~~
+# 构建 Debug APK
+./gradlew :app:assembleDebug
+```
 
-构建产物：out/Omnix.apk。
+构建产物位于 `app/build/outputs/apk/debug/app-debug.apk`。每次推送到 `main` 分支时，GitHub Actions（[build.yml](.github/workflows/build.yml)）也会自动运行单元测试并构建 Debug APK。
 
-主题与图标资源生成脚本：
+> 注：旧版 v2（Java + WebView）完整源码已归档保存于 `v2-legacy` 分支。
 
-~~~bash
-python3 tools/gen_themes.py
-python3 tools/gen_icon_omnix.py
-~~~
+---
 
-具体环境变量和签名配置请以仓库当前 build.sh 为准。
+## 模块结构
 
-## 技术结构
+```text
+omnix/
+├── core/
+│   ├── system/         # 权限通道 (Root/Shizuku)、串行 Shell、ROM/Root 探测、适配策略、诊断与审计
+│   ├── engines/        # 模块、应用治理、Payload/分区、Systemless Hosts、组件控制、机型伪装引擎
+│   └── designsystem/   # 主题、8 套色板、三档硬件降级 Liquid Glass 与自适应导航框架
+├── app/                # Compose 界面、内置模块 WebUI 容器、下拉快捷磁贴、原生 Payload 引擎
+├── docs/               # GitHub Pages 产品官网与文档
+└── .github/workflows/  # CI 自动测试与构建
+```
 
-~~~text
-app/
-├── src/                 # Android Java 原生层
-└── assets/www/          # WebView 前端
-    ├── js/              # 页面逻辑与 Bridge 调用
-    ├── css/             # 应用内样式
-    └── ...
-docs/                    # 产品官网与使用文档
-tools/                   # 主题、图标等构建辅助脚本
-build.sh                 # APK 构建入口
-~~~
+---
 
-原生层负责 Android API、Root 命令、文件与系统操作；WebView 层负责页面展示和交互，通过受控 Bridge 调用原生能力。
+## 安全提示与许可证
 
-## 安全提示
+Omnix 包含 Root 与分区级高危操作，请在执行刷写分区、系统组件禁用或属性修改前务必确认目标并保留备份。
 
-Omnix 包含 Root 级功能。刷入模块、冻结应用、修改系统属性和写入分区可能导致系统异常、数据丢失或设备无法启动。
-
-- 操作前确认目标应用、模块、镜像和分区。
-- 重要操作前备份相关数据和原始分区。
-- 不要安装来源不明的模块或 APK。
-- 不要将其他机型或其他系统版本的镜像写入当前设备。
-- 分享诊断报告前，检查其中是否包含私人设备信息。
-
-详细说明见 [安全与风险](https://yunyu614.github.io/omnix/guide/safety.html)。
-
-## 隐私说明
-
-Omnix 不要求用户注册项目账号。模块索引、文件下载和翻译等在线功能会产生必要的网络请求；系统级操作主要在本机执行。诊断报告由用户主动导出和分享。请在公开分享前自行检查报告内容。
-
-## 参与项目
-
-- [提交 Bug 或功能建议](https://github.com/yunyu614/omnix/issues)
-- [查看代码与提交记录](https://github.com/yunyu614/omnix)
-- [查看发布版本](https://github.com/yunyu614/omnix/releases)
-
-提交问题时，请附上设备型号、Android/ROM 版本、Root 管理器及版本、Omnix 版本、复现步骤和相关日志。
-
-## 许可证
-
-Omnix 主项目采用 [MIT License](LICENSE)。第三方组件及内置资源的许可证信息请查看 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-## 免责声明
-
-Omnix 是面向高级 Android 用户的辅助工具，不保证适用于所有设备、ROM 或 Root 管理器。模块内容由其原作者维护。因第三方模块、设备环境、系统限制或用户操作导致的任何问题，请依据相应项目和设备的官方说明处理。
-
-> 注：`main` 分支正在开发 2.5.0，尚未发布；当前最新正式版为 v2.4.8，请以 Releases 为准。
+本项目主代码采用 [MIT License](LICENSE)，第三方开源组件许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -20,7 +20,7 @@
 <div class="docs-callout"><p><b>重要的权限区分：</b>浏览模块信息和查看公开内容不一定需要 Root；模块刷入、模块状态管理、应用冻结、分区读写等系统级操作需要 Root 授权，而且还取决于管理器和 ROM 是否提供相应能力。Omnix 不会因为获得 Root 权限就自动拥有所有设备操作能力。</p></div>
 
 <h2 id="before">一、使用前准备</h2>
-<h3>设备与系统</h3><ul><li>当前 APK 的最低 SDK 为 API 21（Android 5.0）。最低可安装版本不代表所有功能都能在旧系统上正常工作。</li><li>建议使用仍在维护、运行正常的 Android ROM，并确保设备没有处于异常启动或存储状态。</li><li>预留足够的内部存储空间，用于下载模块包、保存应用导出文件和分区备份。</li></ul>
+<h3>设备与系统</h3><ul><li>当前 APK 的最低 SDK 为 API 24（Android 7.0）。最低可安装版本不代表所有功能都能在旧系统上正常工作。</li><li>建议使用仍在维护、运行正常的 Android ROM，并确保设备没有处于异常启动或存储状态。</li><li>预留足够的内部存储空间，用于下载模块包、保存应用导出文件和分区备份。</li></ul>
 <h3>Root 管理器</h3><p>Omnix 的系统级功能需要设备已经配置可用的 Root 管理器，例如 Magisk、KernelSU 系及其兼容分支、APatch 等。请先在 Root 管理器自身界面确认 Root 状态正常，再打开 Omnix。</p>
 <h3>操作前备份</h3><p>普通浏览和搜索通常不涉及系统修改；但刷入模块、修改属性、冻结系统应用和分区写入可能影响启动与数据。开始这些操作前，请准备好重要数据备份，并确认知道如何通过 Root 管理器的安全模式或恢复环境禁用模块。</p>
 
@@ -41,7 +41,7 @@
 <h3>判断模块是否适合安装</h3><ul><li>优先阅读模块作者提供的说明、更新记录和已知问题。</li><li>核对模块是否支持你的 Android 版本、CPU 架构和 Root 后端。</li><li>留意模块是否已停止维护、是否依赖其他模块，以及是否与现有模块存在功能冲突。</li><li>对于来源不明、描述含糊或要求不合理权限的包，不要仅凭搜索排名决定安装。</li></ul>
 
 <h2 id="install-module">五、下载与安装模块</h2>
-<p>模块包的安装方式取决于文件类型。不要把 APK、Root 模块 ZIP 和 MTZ 主题包混为一谈。</p>
+<p>模块包的安装方式取决于文件类型。不要把应用安装包（APK / APKS）与 Root 模块 ZIP 混为一谈。</p>
 <table class="docs-table"><thead><tr><th>文件类型</th><th>用途</th><th>正确处理方式</th></tr></thead><tbody>
 <tr><td>Root 模块 ZIP</td><td>Magisk / KernelSU 系 / APatch 等 Root 模块</td><td>使用兼容的 Root 管理器或 Omnix 当前版本提供的本地刷入入口；按管理器要求完成刷入。</td></tr>
 <tr><td>APK</td><td>Android 应用或 LSPosed 插件应用</td><td>交由 Android 应用安装流程处理。LSPosed 插件 APK 不等同于 LSPosed 框架 ZIP。</td></tr>

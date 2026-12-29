@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Omnix</string>
+    <string name="tile_reboot_label">高级重启</string>
+    <string name="tile_hosts_label">Hosts 开关</string>
+    <string name="tile_freeze_label">一键冻结</string>
+</resources>
