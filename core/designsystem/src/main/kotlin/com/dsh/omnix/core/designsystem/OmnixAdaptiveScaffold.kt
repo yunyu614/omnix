@@ -78,7 +78,6 @@ fun OmnixAdaptiveScaffold(
         val isExpanded = maxWidth >= 600.dp
 
         CompositionLocalProvider(
-            LocalOmnixBackdrop provides backdrop,
             LocalIsExpandedScreen provides isExpanded
         ) {
             if (isExpanded) {
@@ -88,11 +87,13 @@ fun OmnixAdaptiveScaffold(
                         .displayCutoutPadding()
                 ) {
                     if (showNavigation) {
-                        OmnixGlassNavigationRail(
-                            destinations = destinations,
-                            currentRoute = currentRoute,
-                            onSelectRoute = onSelectRoute
-                        )
+                        CompositionLocalProvider(LocalOmnixBackdrop provides backdrop) {
+                            OmnixGlassNavigationRail(
+                                destinations = destinations,
+                                currentRoute = currentRoute,
+                                onSelectRoute = onSelectRoute
+                            )
+                        }
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         Box(
@@ -100,7 +101,9 @@ fun OmnixAdaptiveScaffold(
                                 .fillMaxSize()
                                 .layerBackdrop(backdrop)
                         ) {
-                            content(PaddingValues(bottom = 16.dp))
+                            CompositionLocalProvider(LocalOmnixBackdrop provides null) {
+                                content(PaddingValues(bottom = 16.dp))
+                            }
                         }
                         SnackbarHost(
                             hostState = snackbarHostState,
@@ -123,7 +126,9 @@ fun OmnixAdaptiveScaffold(
                             .fillMaxSize()
                             .layerBackdrop(backdrop)
                     ) {
-                        content(PaddingValues(bottom = bottomReserved))
+                        CompositionLocalProvider(LocalOmnixBackdrop provides null) {
+                            content(PaddingValues(bottom = bottomReserved))
+                        }
                     }
 
                     SnackbarHost(
@@ -135,22 +140,24 @@ fun OmnixAdaptiveScaffold(
                     )
 
                     if (showNavigation) {
-                        when (navStyle) {
-                            NavBarStyle.EDGE_DOCKED -> OmnixDockedGlassBar(
-                                destinations = destinations,
-                                currentRoute = currentRoute,
-                                onSelectRoute = onSelectRoute,
-                                modifier = Modifier.align(Alignment.BottomCenter)
-                            )
-                            NavBarStyle.COMPACT_CAPSULE -> OmnixCompactCapsuleBar(
-                                destinations = destinations,
-                                currentRoute = currentRoute,
-                                onSelectRoute = onSelectRoute,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                            )
+                        CompositionLocalProvider(LocalOmnixBackdrop provides backdrop) {
+                            when (navStyle) {
+                                NavBarStyle.EDGE_DOCKED -> OmnixDockedGlassBar(
+                                    destinations = destinations,
+                                    currentRoute = currentRoute,
+                                    onSelectRoute = onSelectRoute,
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                                NavBarStyle.COMPACT_CAPSULE -> OmnixCompactCapsuleBar(
+                                    destinations = destinations,
+                                    currentRoute = currentRoute,
+                                    onSelectRoute = onSelectRoute,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
+                                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                                )
+                            }
                         }
                     }
                 }

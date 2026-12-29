@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
@@ -31,21 +32,21 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 
+/**
+ * Provides the sibling LayerBackdrop ONLY to chrome overlays (bottom bar / navigation rail)
+ * painted ABOVE the content layer. Content composables inside layerBackdrop MUST NOT read
+ * their own parent backdrop (which would cause a recursive GraphicsLayer recording crash).
+ */
 val LocalOmnixBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /**
  * Hardware-adaptive Liquid Glass surface built on Kyant0/AndroidLiquidGlass (backdrop).
- *
- * Restraint by design:
- * - Used ONLY for floating overlays, navigation chrome, status capsules, and hero banners.
- * - Automatically degrades across 3 hardware/user tiers:
- *   1. LIQUID_GLASS (API 33+): Real AGSL refraction + subtle vibrancy + restrained blur + specular border
- *   2. FROSTED_BLUR (API 31-32): Lightweight RenderEffect blur + translucent tint
- *   3. PURE_SURFACE (API 21-30 / Efficiency mode): High-contrast M3 tonal surface, zero shader cost
+ * Only pass a non-null [backdrop] when this composable is a SIBLING painted above the backdrop layer.
  */
 @Composable
 fun OmnixGlassSurface(
     modifier: Modifier = Modifier,
+    backdrop: Backdrop? = LocalOmnixBackdrop.current,
     shape: Shape = RoundedCornerShape(20.dp),
     tintColor: Color = MaterialTheme.colorScheme.surface,
     blurRadius: Dp = 14.dp,
@@ -54,7 +55,6 @@ fun OmnixGlassSurface(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val backdrop = LocalOmnixBackdrop.current
     val tier = LocalGlassTier.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -76,7 +76,7 @@ fun OmnixGlassSurface(
                         lens(refractionHeight.toPx(), refractionAmount.toPx())
                     },
                     onDrawSurface = {
-                        drawRect(tintColor.copy(alpha = if (isDark) 0.56f else 0.70f))
+                        drawRect(tintColor.copy(alpha = if (isDark) 0.58f else 0.72f))
                     }
                 )
                 .border(0.8.dp, borderColor, shape)
@@ -90,7 +90,7 @@ fun OmnixGlassSurface(
                         blur(blurRadius.toPx())
                     },
                     onDrawSurface = {
-                        drawRect(tintColor.copy(alpha = if (isDark) 0.72f else 0.82f))
+                        drawRect(tintColor.copy(alpha = if (isDark) 0.74f else 0.84f))
                     }
                 )
                 .border(0.8.dp, borderColor, shape)
@@ -110,8 +110,41 @@ fun OmnixGlassSurface(
 }
 
 /**
+ * Safe glass-styled hero card for use INSIDE scrolling content (never causes recursive
+ * GraphicsLayer recording). Uses a subtle translucent gradient + specular rim that matches
+ * the floating Liquid Glass navigation chrome.
+ */
+@Composable
+fun OmnixHeroCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.background.luminance() < 0.5f
+    val gradient = Brush.linearGradient(
+        colors = listOf(
+            cs.primary.copy(alpha = if (isDark) 0.22f else 0.12f),
+            cs.surfaceContainer.copy(alpha = if (isDark) 0.92f else 0.96f),
+            cs.secondary.copy(alpha = if (isDark) 0.14f else 0.08f)
+        )
+    )
+    val rim = if (isDark) Color.White.copy(alpha = 0.14f) else cs.primary.copy(alpha = 0.22f)
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(gradient)
+            .border(1.dp, rim, shape)
+            .padding(contentPadding)
+    ) {
+        Column(content = content)
+    }
+}
+
+/**
  * Crisp Material 3 tonal card for high-density lists, module rows, app lists, and logs.
- * Deliberately does NOT use heavy glass refraction to guarantee 120Hz scrolling and legibility.
  */
 @Composable
 fun OmnixTonalCard(

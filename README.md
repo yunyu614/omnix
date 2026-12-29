@@ -32,28 +32,31 @@
 
 ## 功能全景
 
-### 1. 模块中心
-- **多源聚合仓库 + 自定义订阅源**：聚合 KernelSU 官方、Magisk Alt Repo、LSPosed 模块库，支持添加自定义 JSON 订阅源、下载后弹窗一键刷入、已装模块新版角标比对。
+### 1. 模块中心与玩机资源库
+- **玩机必备资源库（一键装管理器 / LSPosed）**：收录 KernelSU / KSUN / SukiSU / Magisk / APatch、LSPosed (JingMatrix)、ZygiskNext / ReZygisk、PlayIntegrityFix / TrickyStore、Shizuku、NoActive 官方直链，自动检测本机已装版本，一键下载安装 APK 或直接刷入模块 ZIP。
+- **多源聚合仓库 + 一键中文翻译**：聚合 KernelSU 官方、Magisk Alt Repo、LSPosed 模块库，支持自定义 JSON 订阅源、模块简介按需中文翻译（本地持久缓存）、下载后弹窗一键刷入、已装模块新版角标比对。
 - **已安装模块深度管理**：Root / Xposed 分组展示；支持启用/停用、卸载、SAF 本地刷入模块 ZIP、流式终端执行 Action、**内置模块 WebUI 容器**（兼容 KernelSU / APatch / MMRL `webroot` 规范）。
 - **文件透视、冲突检测与换机快照**：查看单个模块修改的系统文件；自动扫描多个已启用模块之间的路径覆盖冲突；一键导出并分享换机快照 JSON。
 - **开机脚本管理**：可视化管理 `/data/adb/post-fs-data.d/` 与 `/data/adb/service.d/` 脚本，支持新建、开关可执行权限与终端试运行。
 
 ### 2. 应用治理（Root / Shizuku）
+- **一键冻结「系统更新」（防自动更新掉 Root）**：首页自动识别小米 / OPPO 一加 / vivo / 荣耀 / 三星 / 原生等各家 OTA 更新包名，一个开关直接冻结或恢复。
 - **应用冻结与场景分组**：支持冻结（`disable-user`）/ 暂停（`suspend`）/ 隐藏（`hide`）/ 解冻，按 ROM 策略表自动选择 `pm` / `cmd package` / 单次 `SELinux 安全窗口`；支持自定义场景冻结分组，并与系统下拉快捷磁贴联动。
 - **组件级禁用（IFW + PM 双引擎）**：扫描 `Activity / Service / Receiver / Provider`；支持 **IFW 防火墙（`/data/system/ifw/`）** 与 **PM 通道** 自由切换，内置疑似广告/推送/自启/统计组件智能高亮标签、SAF 规则导入导出及一键还原全部组件。
 - **AppOps 深度权限**：管控后台运行、剪贴板读取、唤醒锁、悬浮窗与开机自启。
 - **纯 APK 导出与增强安装**：仅导出纯净 `.apk` / Split `.apks`（不触碰应用私有数据，跨机型零风险）；增强安装器支持 SAF 选包、安装前元数据与降级预览、`-d` 降级与 `.apks/.xapk/.apkm` 分包静默安装。
 
 ### 3. 刷机、Payload 与分区安全中心（Root）
-- **在线直链 / 本地 SAF Payload 按需提取**：内置 `payload-dumper-go`（`libpayload_dumper.so`），输入 ROM 全量包 `http(s)` 直链即可通过 HTTP Range 解析出全部可提取分区及体积，自动置顶并预选本机推荐的 `init_boot` / `boot`，按需多选提取，无需下载整个大包。
+- **OTA 升级保 Root 三步引导 & 在线直链 Payload 提取**：自动识别本机推荐修补分区（`init_boot` / `boot`），输入 ROM 全量包 `http(s)` 直链即可通过 HTTP Range 解析出全部可提取分区及体积，按需多选提取并一键跳转本机 Root 管理器修补。
 - **分区备份与四重校验刷写**：按芯片平台自动识别 EFS / Persist / NVRAM 等关键字库分区一键备份；SAF 选择 `.img` 刷写前强制执行 **Magic Header 镜像头校验 + 分区容量比对 + A/B 槽位提示 + 刷前自动备份原分区**。
 - **高级重启与救砖安全网**：支持重启至系统 / Recovery / Bootloader / Fastbootd / 安全模式（带二次确认），并按当前 Root 后端提供针对性救砖指引。
 
-### 4. 系统、网络与诊断
+### 4. 系统、网络、配置备份与诊断
 - **Systemless Hosts 管理**：自动检测 Magisk Hosts / `bindhosts`，或一键部署通用 `/data/adb/modules/omnix_hosts` 绑定挂载模块；支持远程规则订阅、自定义黑白名单、**域名拦截查询与一键加白即时热放行**、一键暂停/恢复（同步接入下拉快捷磁贴）。
-- **机型伪装（Spoof）**：内置主流旗舰预设 + 自定义方案保存/切换 + 原值自动备份与写入后回读校验；自动检测 PlayIntegrityFix / TrickyStore 冲突并提供 **PIF 友好模式**（跳过 fingerprint），可选生成持久化模块 `/data/adb/modules/omnix_spoof` 或仅临时生效。
+- **机型伪装（Spoof）**：按用途分类（游戏高帧率 / 主流旗舰 / Google 特性）的一键预设 + 自定义方案保存/切换 + 原值自动备份与写入后回读校验；自动检测 PlayIntegrityFix / TrickyStore 冲突并提供 **PIF 友好模式**（跳过 fingerprint），可选生成持久化模块 `/data/adb/modules/omnix_spoof` 或仅临时生效。
 - **DEX2OAT 编译优化**：调用原生 `cmd package compile` 支持全机或单应用多模式加速。
-- **环境体检、硬件与只读电池健康**：透明展示 SELinux、Bootloader、Zygisk、完整性生态模块、硬件档案与纯只读电池循环/健康度，支持一键导出**脱敏诊断报告**。
+- **Omnix 配置一键备份与还原**：导出/导入自定义仓库源、冻结场景分组、Hosts 订阅与黑白名单、自定义伪装方案，换机双清一键恢复。
+- **环境体检、硬件与只读电池健康**：透明展示 SELinux、Bootloader、Zygisk、完整性生态模块、硬件档案与纯只读电池循环/健康度，支持一键导出**脱敏诊断报告**；内置全局崩溃捕获页。
 - **实用工具**：实时 Logcat / dmesg / SELinux `avc: denied` / 崩溃日志工作台、跨 Android 8–16 Wi-Fi 密码查看与分享、安全残留清理、全局操作审计记录、下拉快捷磁贴（高级重启 / Hosts 开关 / 冻结分组）。
 
 ---

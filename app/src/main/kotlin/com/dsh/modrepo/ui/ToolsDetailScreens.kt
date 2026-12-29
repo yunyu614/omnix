@@ -545,15 +545,33 @@ fun PartitionsPayloadScreen(vm: OmnixViewModel, onBack: () -> Unit) {
         ToolTopBar("分区、字库与 Payload", onBack)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
+                val envState by vm.env.collectAsState()
                 OmnixTonalCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("本机推荐 Root 修补分区：$recommendedBoot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    Button(onClick = {
-                        scope.launch {
-                            val r = FlashPartitionEngine.backupCriticalPartitions(ctx)
-                            vm.notify(r.message)
+                    Text("OTA 升级保 Root 三步引导", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "① 本机推荐修补分区：$recommendedBoot\n" +
+                            "② 下方贴全量包直链（或选本地包）解析并一键提取 $recommendedBase.img\n" +
+                            "③ 打开本机 Root 管理器修补提取出的镜像，再在下方分区列表安全刷写",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (envState.root.managerPackage.isNotEmpty()) {
+                            OutlinedButton(onClick = {
+                                val launch = ctx.packageManager.getLaunchIntentForPackage(envState.root.managerPackage)
+                                if (launch != null) ctx.startActivity(launch)
+                                else vm.notify("未找到已安装的 Root 管理器")
+                            }) { Text("打开 ${envState.root.name}") }
                         }
-                    }) { Text("一键备份本机字库关键分区 (EFS/Persist/NVRAM)") }
+                        Button(onClick = {
+                            scope.launch {
+                                val r = FlashPartitionEngine.backupCriticalPartitions(ctx)
+                                vm.notify(r.message)
+                            }
+                        }) { Text("备份关键 EFS/NVRAM") }
+                    }
                 }
             }
 

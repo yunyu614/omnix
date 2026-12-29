@@ -45,6 +45,7 @@ import com.dsh.omnix.core.designsystem.ThemeMode
 import com.dsh.omnix.core.system.AdaptStrategy
 import com.dsh.omnix.core.system.FreezeChannel
 import com.dsh.omnix.core.system.PrivilegeMode
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -211,6 +212,45 @@ fun SettingsScreen(
                             label = { Text(ch.label) }
                         )
                     }
+                }
+            }
+        }
+
+        // Omnix Config Backup / Restore
+        item {
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    scope.launch {
+                        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        }
+                        val r = com.dsh.omnix.core.engines.ConfigBackupEngine.importConfig(ctx, text)
+                        vm.notify(r.message)
+                    }
+                }
+            }
+            OmnixTonalCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Omnix 配置备份与还原", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "一键导出或导入自定义仓库源、冻结场景分组、Hosts 订阅与黑白名单、自定义伪装方案。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = {
+                        scope.launch {
+                            val r = com.dsh.omnix.core.engines.ConfigBackupEngine.exportConfig(ctx)
+                            vm.notify(r.message)
+                            r.data?.let { com.dsh.modrepo.ui.components.shareFile(ctx, it, "application/json") }
+                        }
+                    }) { Text("导出配置 JSON") }
+                    androidx.compose.material3.OutlinedButton(onClick = {
+                        importLauncher.launch(arrayOf("application/json", "*/*"))
+                    }) { Text("导入配置 (SAF)") }
                 }
             }
         }

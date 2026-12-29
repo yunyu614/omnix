@@ -597,19 +597,24 @@ fun DeviceSpoofScreen(vm: OmnixViewModel, onBack: () -> Unit) {
 
             item {
                 OmnixTonalCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("内置旗舰预设", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("按用途一键选机型预设", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DeviceSpoofEngine.presets.forEach { preset ->
-                            FilterChip(
-                                selected = editableProps["ro.product.model"] == preset.props["ro.product.model"],
-                                onClick = {
-                                    preset.props.forEach { (k, v) -> editableProps[k] = v }
-                                    vm.notify("已填充预设：${preset.title}（点击下方应用生效）")
-                                },
-                                label = { Text(preset.title) }
-                            )
+                    DeviceSpoofEngine.presets.groupBy { it.usageCategory }.forEach { (cat, list) ->
+                        Text(cat, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(4.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            list.forEach { preset ->
+                                FilterChip(
+                                    selected = editableProps["ro.product.model"] == preset.props["ro.product.model"],
+                                    onClick = {
+                                        preset.props.forEach { (k, v) -> editableProps[k] = v }
+                                        vm.notify("已填充【$cat】${preset.title}：${preset.subtitle}")
+                                    },
+                                    label = { Text(preset.title) }
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(8.dp))
                     }
                     if (customPresets.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))

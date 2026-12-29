@@ -56,6 +56,8 @@ data class ToolEntry(
 )
 
 private val allTools = listOf(
+    // 玩机资源与基础
+    ToolEntry("玩机资源与基础", "玩机资源库（管理器 / LSPosed）", "官方直链一键下载安装 Root 管理器、LSPosed、Zygisk、Shizuku", "全模式", Icons.Outlined.Archive, "tool/catalog"),
     // 应用治理
     ToolEntry("应用治理", "应用冻结与状态控制", "冻结 / 暂停 / 隐藏，多通道自动适配与批量单窗口", "Root / Shizuku", Icons.Outlined.AcUnit, "tool/freeze"),
     ToolEntry("应用治理", "组件级禁用 (IFW / PM)", "Activity/Service/Receiver/Provider 双引擎拦截与还原", "Root / Shizuku", Icons.Outlined.Tune, "tool/components"),

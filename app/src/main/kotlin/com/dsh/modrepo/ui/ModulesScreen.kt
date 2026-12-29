@@ -369,6 +369,12 @@ fun ModulesScreen(
                         }
                     }
                     items(shown, key = { "${it.sourceId}:${it.id}" }) { m ->
+                        val cacheKey = "${m.sourceId}:${m.id}"
+                        var translatedDesc by remember(cacheKey) {
+                            mutableStateOf(com.dsh.omnix.core.engines.TranslationEngine.getCached(ctx, cacheKey))
+                        }
+                        var translating by remember(cacheKey) { mutableStateOf(false) }
+
                         OmnixTonalCard(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -379,23 +385,35 @@ fun ModulesScreen(
                                     Text(m.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     Text("${m.version} · ${m.sourceName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        vm.notify("正在下载 ${m.name}…")
-                                        val res = ModuleRepoEngine.downloadModuleZip(ctx, m)
-                                        if (res.ok && res.data != null) {
-                                            downloadedZipToFlash = m.name to res.data!!
-                                        } else {
-                                            vm.notify(res.message)
-                                        }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (m.description.isNotBlank() && translatedDesc == null) {
+                                        TextButton(enabled = !translating, onClick = {
+                                            scope.launch {
+                                                translating = true
+                                                translatedDesc = com.dsh.omnix.core.engines.TranslationEngine.translateToZh(ctx, cacheKey, m.description)
+                                                translating = false
+                                            }
+                                        }) { Text(if (translating) "…" else "译") }
                                     }
-                                }) {
-                                    Icon(Icons.Outlined.Download, contentDescription = "下载")
+                                    IconButton(onClick = {
+                                        scope.launch {
+                                            vm.notify("正在下载 ${m.name}…")
+                                            val res = ModuleRepoEngine.downloadModuleZip(ctx, m)
+                                            if (res.ok && res.data != null) {
+                                                downloadedZipToFlash = m.name to res.data!!
+                                            } else {
+                                                vm.notify(res.message)
+                                            }
+                                        }
+                                    }) {
+                                        Icon(Icons.Outlined.Download, contentDescription = "下载")
+                                    }
                                 }
                             }
-                            if (m.description.isNotBlank()) {
+                            val displayDesc = translatedDesc ?: m.description
+                            if (displayDesc.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(m.description, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                                Text(displayDesc, style = MaterialTheme.typography.bodySmall, maxLines = 4)
                             }
                         }
                     }

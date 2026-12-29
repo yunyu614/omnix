@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Dns
@@ -23,27 +23,38 @@ import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dsh.omnix.core.designsystem.LocalGlassTier
 import com.dsh.omnix.core.designsystem.LocalIsExpandedScreen
-import com.dsh.omnix.core.designsystem.OmnixGlassSurface
+import com.dsh.omnix.core.designsystem.OmnixHeroCard
 import com.dsh.omnix.core.designsystem.OmnixStatusPill
 import com.dsh.omnix.core.designsystem.OmnixTonalCard
 import com.dsh.omnix.core.designsystem.StatusTone
+import com.dsh.omnix.core.engines.SystemUpdateBlocker
+import com.dsh.omnix.core.engines.SystemUpdaterStatus
 import com.dsh.omnix.core.system.PrivilegeMode
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -51,9 +62,16 @@ fun HomeScreen(
     contentPadding: PaddingValues,
     onNavigate: (String) -> Unit
 ) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val env by vm.env.collectAsState()
     val isExpanded = LocalIsExpandedScreen.current
     val glassTier = LocalGlassTier.current
+
+    var otaStatus by remember { mutableStateOf<SystemUpdaterStatus?>(null) }
+    LaunchedEffect(env.rom.romName) {
+        otaStatus = SystemUpdateBlocker.inspect(ctx)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -67,7 +85,6 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -81,7 +98,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "多机型 Root & Shizuku 系统工作台 · v3.0",
+                        text = "多机型 Android Root & Shizuku 系统工作台 · v3.0",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -92,23 +109,16 @@ fun HomeScreen(
             }
         }
 
-        // Liquid Glass Hero Environment Card
+        // Content-safe Hero Environment Card (never recurses parent LayerBackdrop!)
         item {
-            OmnixGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                blurRadius = 16.dp,
-                refractionHeight = 10.dp,
-                refractionAmount = 18.dp,
-                contentPadding = PaddingValues(18.dp)
-            ) {
+            OmnixHeroCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = env.hardware?.let { "${it.brand} ${it.model}" } ?: "正在检测设备…",
                                 style = MaterialTheme.typography.titleMedium,
@@ -140,10 +150,7 @@ fun HomeScreen(
                             text = if (env.rom.isAbDevice) "A/B (${env.rom.slotSuffix.trim('_').uppercase()})" else "单槽",
                             tone = StatusTone.INFO
                         )
-                        OmnixStatusPill(
-                            text = glassTier.label,
-                            tone = StatusTone.INFO
-                        )
+                        OmnixStatusPill(text = glassTier.label, tone = StatusTone.INFO)
                     }
 
                     if (env.privilege.mode == PrivilegeMode.NONE) {
@@ -158,47 +165,77 @@ fun HomeScreen(
             }
         }
 
-        // Telemetry strip: Battery (Pure Read-only) + Hardware
+        // One-tap System Update Blocker (prevents accidental OTA losing Root)
+        otaStatus?.takeIf { it.packages.isNotEmpty() }?.let { ota ->
+            item {
+                OmnixTonalCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text("一键冻结系统更新（防掉 Root）", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${ota.vendorLabel} · ${ota.packages.joinToString(", ")}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = ota.allFrozen,
+                            onCheckedChange = { freeze ->
+                                scope.launch {
+                                    val r = SystemUpdateBlocker.setSystemUpdateFrozen(ctx, freeze)
+                                    vm.notify(r.message)
+                                    otaStatus = SystemUpdateBlocker.inspect(ctx)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Telemetry strip
         item {
             val batt = env.battery
             val hw = env.hardware
-            if (isExpanded) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    BatterySummaryCard(batt, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
-                    HardwareSummaryCard(hw, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BatterySummaryCard(batt, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
-                    HardwareSummaryCard(hw, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BatterySummaryCard(batt, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
+                HardwareSummaryCard(hw, Modifier.weight(1f)) { onNavigate("tool/diagnostics") }
             }
         }
 
         // Quick Actions
         item {
             Text(
-                text = "高频直达",
+                text = "常用直达",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             val quickItems = listOf(
-                Triple("Systemless Hosts", Icons.Outlined.Dns, "tool/hosts"),
-                Triple("组件禁用 (IFW/PM)", Icons.Outlined.Tune, "tool/components"),
-                Triple("机型伪装", Icons.Outlined.Smartphone, "tool/spoof"),
+                Triple("玩机资源库", Icons.Outlined.Apps, "tool/catalog"),
+                Triple("Payload 在线提取", Icons.Outlined.Security, "tool/partitions"),
                 Triple("应用冻结", Icons.Outlined.Extension, "tool/freeze"),
-                Triple("分区与 Payload", Icons.Outlined.Security, "tool/partitions"),
-                Triple("实时日志", Icons.Outlined.BugReport, "tool/logcat"),
+                Triple("机型伪装", Icons.Outlined.Smartphone, "tool/spoof"),
+                Triple("Systemless Hosts", Icons.Outlined.Dns, "tool/hosts"),
+                Triple("组件禁用", Icons.Outlined.Tune, "tool/components"),
                 Triple("高级重启", Icons.Outlined.PowerSettingsNew, "tool/reboot"),
-                Triple("DEX 优化", Icons.Outlined.Memory, "tool/dexopt")
+                Triple("实时日志", Icons.Outlined.BugReport, "tool/logcat")
             )
             val cols = if (isExpanded) 4 else 2
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -215,9 +252,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        repeat(cols - row.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                        repeat(cols - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                     }
                 }
             }

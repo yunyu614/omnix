@@ -72,4 +72,17 @@ class EnginesLogicTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun translationHelperDetectsChineseCorrectly() {
+        assertTrue(TranslationEngine.containsMostlyChinese("这是一个用于优化系统的模块"))
+        assertTrue(!TranslationEngine.containsMostlyChinese("A lightweight Zygisk module for Android"))
+    }
+
+    @Test
+    fun catalogAndSpoofPresetsAreWellFormed() {
+        assertTrue(EssentialCatalogEngine.entries.any { it.id == "lsposed" && it.isModuleZip })
+        assertTrue(EssentialCatalogEngine.entries.any { it.id == "shizuku" && !it.isModuleZip })
+        assertTrue(DeviceSpoofEngine.presets.all { it.usageCategory.isNotBlank() && it.props.isNotEmpty() })
+    }
 }

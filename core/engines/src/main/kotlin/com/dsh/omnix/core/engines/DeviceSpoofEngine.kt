@@ -17,7 +17,8 @@ data class DevicePreset(
     val id: String,
     val title: String,
     val subtitle: String,
-    val props: Map<String, String>
+    val props: Map<String, String>,
+    val usageCategory: String = "通用旗舰"
 )
 
 @Serializable
@@ -52,61 +53,10 @@ object DeviceSpoofEngine {
 
     val presets = listOf(
         DevicePreset(
-            id = "xiaomi15u",
-            title = "Xiaomi 15 Ultra",
-            subtitle = "高通 8 Elite · 小米旗舰标识",
-            props = mapOf(
-                "ro.product.brand" to "Xiaomi",
-                "ro.product.manufacturer" to "Xiaomi",
-                "ro.product.model" to "25010PN30C",
-                "ro.product.device" to "xuanyuan",
-                "ro.product.name" to "xuanyuan",
-                "ro.product.marketname" to "Xiaomi 15 Ultra"
-            )
-        ),
-        DevicePreset(
-            id = "oneplus13",
-            title = "OnePlus 13",
-            subtitle = "ColorOS / 一加旗舰标识",
-            props = mapOf(
-                "ro.product.brand" to "OnePlus",
-                "ro.product.manufacturer" to "OnePlus",
-                "ro.product.model" to "PJZ110",
-                "ro.product.device" to "OP5D0DL1",
-                "ro.product.name" to "PJZ110",
-                "ro.product.marketname" to "OnePlus 13"
-            )
-        ),
-        DevicePreset(
-            id = "pixel9pro",
-            title = "Google Pixel 9 Pro",
-            subtitle = "Google 原生特性与相册标识",
-            props = mapOf(
-                "ro.product.brand" to "google",
-                "ro.product.manufacturer" to "Google",
-                "ro.product.model" to "Pixel 9 Pro",
-                "ro.product.device" to "caiman",
-                "ro.product.name" to "caiman",
-                "ro.product.marketname" to "Pixel 9 Pro"
-            )
-        ),
-        DevicePreset(
-            id = "s25ultra",
-            title = "Samsung Galaxy S25 Ultra",
-            subtitle = "三星旗舰标识",
-            props = mapOf(
-                "ro.product.brand" to "samsung",
-                "ro.product.manufacturer" to "samsung",
-                "ro.product.model" to "SM-S9380",
-                "ro.product.device" to "pa3q",
-                "ro.product.name" to "pa3qzcx",
-                "ro.product.marketname" to "Galaxy S25 Ultra"
-            )
-        ),
-        DevicePreset(
             id = "rog9",
             title = "ROG Phone 9 Pro",
-            subtitle = "高帧率游戏机型标识",
+            subtitle = "解锁主流游戏 120/144Hz 极高帧率档位",
+            usageCategory = "游戏高帧率",
             props = mapOf(
                 "ro.product.brand" to "asus",
                 "ro.product.manufacturer" to "asus",
@@ -119,7 +69,8 @@ object DeviceSpoofEngine {
         DevicePreset(
             id = "redmagic10",
             title = "红魔 10 Pro+",
-            subtitle = "努比亚电竞旗舰标识",
+            subtitle = "王者 / 和平精英 / 原神电竞高帧率预设",
+            usageCategory = "游戏高帧率",
             props = mapOf(
                 "ro.product.brand" to "nubia",
                 "ro.product.manufacturer" to "nubia",
@@ -127,6 +78,62 @@ object DeviceSpoofEngine {
                 "ro.product.device" to "NX789J",
                 "ro.product.name" to "NX789J",
                 "ro.product.marketname" to "REDMAGIC 10 Pro+"
+            )
+        ),
+        DevicePreset(
+            id = "xiaomi15u",
+            title = "Xiaomi 15 Ultra",
+            subtitle = "小米影像与 HyperOS 旗舰特性标识",
+            usageCategory = "主流旗舰",
+            props = mapOf(
+                "ro.product.brand" to "Xiaomi",
+                "ro.product.manufacturer" to "Xiaomi",
+                "ro.product.model" to "25010PN30C",
+                "ro.product.device" to "xuanyuan",
+                "ro.product.name" to "xuanyuan",
+                "ro.product.marketname" to "Xiaomi 15 Ultra"
+            )
+        ),
+        DevicePreset(
+            id = "oneplus13",
+            title = "OnePlus 13",
+            subtitle = "一加 / ColorOS 旗舰高帧与 HDR 特性",
+            usageCategory = "主流旗舰",
+            props = mapOf(
+                "ro.product.brand" to "OnePlus",
+                "ro.product.manufacturer" to "OnePlus",
+                "ro.product.model" to "PJZ110",
+                "ro.product.device" to "OP5D0DL1",
+                "ro.product.name" to "PJZ110",
+                "ro.product.marketname" to "OnePlus 13"
+            )
+        ),
+        DevicePreset(
+            id = "s25ultra",
+            title = "Samsung Galaxy S25 Ultra",
+            subtitle = "三星旗舰视频 HDR 与影音特性",
+            usageCategory = "主流旗舰",
+            props = mapOf(
+                "ro.product.brand" to "samsung",
+                "ro.product.manufacturer" to "samsung",
+                "ro.product.model" to "SM-S9380",
+                "ro.product.device" to "pa3q",
+                "ro.product.name" to "pa3qzcx",
+                "ro.product.marketname" to "Galaxy S25 Ultra"
+            )
+        ),
+        DevicePreset(
+            id = "pixel9pro",
+            title = "Google Pixel 9 Pro",
+            subtitle = "解锁 Google 相册与 Pixel 原生特性",
+            usageCategory = "Google 特性",
+            props = mapOf(
+                "ro.product.brand" to "google",
+                "ro.product.manufacturer" to "Google",
+                "ro.product.model" to "Pixel 9 Pro",
+                "ro.product.device" to "caiman",
+                "ro.product.name" to "caiman",
+                "ro.product.marketname" to "Pixel 9 Pro"
             )
         )
     )

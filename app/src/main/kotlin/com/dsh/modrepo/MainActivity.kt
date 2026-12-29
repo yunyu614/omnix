@@ -119,6 +119,9 @@ private fun OmnixRootApp(initialDeepLink: String?) {
                     SettingsScreen(vm = vm, contentPadding = contentPadding, onNavigate = { navController.navigate(it) })
                 }
 
+                // Essential Catalog
+                composable("tool/catalog") { com.dsh.modrepo.ui.EssentialCatalogScreen(vm) { navController.popBackStack() } }
+
                 // 3 Full-strength Yellow-zone Tools
                 composable("tool/hosts") { SystemlessHostsScreen(vm) { navController.popBackStack() } }
                 composable("tool/components") { ComponentControlScreen(vm) { navController.popBackStack() } }
